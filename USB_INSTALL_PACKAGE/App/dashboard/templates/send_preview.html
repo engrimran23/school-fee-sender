@@ -1,0 +1,55 @@
+{% extends 'base.html' %}
+{% block title %}Preview — Send Challans{% endblock %}
+{% block content %}
+<div class="d-flex align-items-center mb-4">
+  <a href="{{ url_for('send') }}" class="btn btn-outline-secondary btn-sm me-3"><i class="bi bi-arrow-left"></i></a>
+  <h4 class="page-title mb-0">Preview — {{ valid|length }} students ready to send</h4>
+</div>
+
+{% if invalid %}
+<div class="alert alert-warning">
+  <strong>{{ invalid|length }} records skipped</strong> due to validation errors:
+  <ul class="mb-0 mt-2">
+  {% for item in invalid %}
+  <li>Row {{ item.record.row_number }}: {{ item.errors | join(', ') }}</li>
+  {% endfor %}
+  </ul>
+</div>
+{% endif %}
+
+<div class="card mb-4">
+  <div class="card-header bg-white">Valid Records — Will {{ 'SIMULATE (no messages sent)' if dry_run else 'SEND PDF challan via WhatsApp' }}</div>
+  <div class="card-body p-0">
+    <table class="table mb-0">
+      <thead><tr><th>#</th><th>Student</th><th>Class</th><th>Roll No</th><th>Phone</th><th>Total (Rs.)</th><th>Balance (Rs.)</th><th>Due Date</th></tr></thead>
+      <tbody>
+      {% for r in valid %}
+      <tr>
+        <td>{{ loop.index }}</td>
+        <td><strong>{{ r.student_name }}</strong></td>
+        <td>{{ r['class'] }}</td>
+        <td>{{ r.roll_number }}</td>
+        <td>{{ r.parent_phone }}</td>
+        <td>{{ '{:,.0f}'.format(r.total_amount) }}</td>
+        <td>{{ '{:,.0f}'.format(r.outstanding_balance) }}</td>
+        <td>{{ r.due_date.strftime('%d-%b-%Y') }}</td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<form method="POST" action="{{ url_for('send_execute') }}">
+  <input type="hidden" name="school_id" value="{{ school_id }}">
+  <input type="hidden" name="file_name" value="{{ file_name }}">
+  <input type="hidden" name="dry_run" value="{{ '1' if dry_run else '0' }}">
+  <div class="d-flex gap-2">
+    <button type="submit" class="btn btn-{{ 'warning' if dry_run else 'success' }} btn-lg">
+      <i class="bi bi-send-fill me-2"></i>
+      {{ 'Run Dry Test (no WhatsApp)' if dry_run else 'Confirm & Send ' ~ valid|length ~ ' Challans via WhatsApp' }}
+    </button>
+    <a href="{{ url_for('send') }}" class="btn btn-outline-secondary btn-lg">Cancel</a>
+  </div>
+</form>
+{% endblock %}

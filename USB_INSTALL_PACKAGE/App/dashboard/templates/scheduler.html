@@ -1,0 +1,277 @@
+{% extends 'base.html' %}
+{% block title %}Scheduled Sending{% endblock %}
+{% block content %}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <div>
+    <h4 class="page-title mb-0"><i class="bi bi-calendar-check me-2"></i>Scheduled Fee Sending</h4>
+    <div class="text-muted small mt-1">Automatically send fee challans on a set day every month</div>
+  </div>
+  <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addModal">
+    <i class="bi bi-plus-lg me-1"></i>New Schedule
+  </button>
+</div>
+
+<!-- ── Active schedules ──────────────────────────────────────────────────────── -->
+{% if schedules %}
+<div class="row g-3 mb-4">
+{% for s in schedules %}
+<div class="col-lg-6">
+  <div class="card h-100" style="border-left:4px solid {{ '#10B981' if s.enabled else '#9CA3AF' }}">
+    <div class="card-body">
+      <div class="d-flex justify-content-between align-items-start mb-3">
+        <div>
+          <div class="fw-bold fs-6">{{ s.label }}</div>
+          <div class="text-muted small">ID: {{ s.id }}</div>
+        </div>
+        <span class="badge {{ 'bg-success' if s.enabled else 'bg-secondary' }} fs-6 px-3 py-2">
+          {{ 'Active' if s.enabled else 'Paused' }}
+        </span>
+      </div>
+
+      <div class="row g-2 mb-3">
+        <div class="col-6">
+          <div class="p-2 rounded" style="background:#F0F7FF">
+            <div class="text-muted" style="font-size:.75rem">SCHOOL</div>
+            <div class="fw-semibold small">{{ schools[s.school_id].name if s.school_id in schools else s.school_id }}</div>
+          </div>
+        </div>
+        <div class="col-6">
+          <div class="p-2 rounded" style="background:#F0F7FF">
+            <div class="text-muted" style="font-size:.75rem">FILE</div>
+            <div class="fw-semibold small text-truncate">{{ s.file_name }}</div>
+          </div>
+        </div>
+        <div class="col-6">
+          <div class="p-2 rounded" style="background:#FFF7ED">
+            <div class="text-muted" style="font-size:.75rem">SCHEDULE</div>
+            <div class="fw-semibold small">
+              <i class="bi bi-calendar3 me-1"></i>Day {{ s.day }} at {{ '%02d'|format(s.hour) }}:{{ '%02d'|format(s.minute) }}
+            </div>
+          </div>
+        </div>
+        <div class="col-6">
+          <div class="p-2 rounded" style="background:#F0FFF4">
+            <div class="text-muted" style="font-size:.75rem">NEXT RUN</div>
+            <div class="fw-semibold small text-success">
+              <i class="bi bi-clock me-1"></i>{{ s.next_run or '—' }}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {% if s.last_run %}
+      <div class="d-flex align-items-center gap-2 mb-3 p-2 rounded"
+           style="background:{{ '#F0FFF4' if s.last_status and 'Error' not in s.last_status else '#FFF1F2' }}">
+        <i class="bi {{ 'bi-check-circle text-success' if s.last_status and 'Error' not in s.last_status else 'bi-exclamation-circle text-danger' }}"></i>
+        <div style="font-size:.82rem">
+          <span class="text-muted">Last run {{ s.last_run }}:</span>
+          <span class="fw-semibold ms-1">{{ s.last_status }}</span>
+        </div>
+      </div>
+      {% endif %}
+
+      <div class="d-flex gap-2 flex-wrap">
+        <form method="POST" action="{{ url_for('scheduler_run_now', sid=s.id) }}" class="d-inline">
+          <button class="btn btn-success btn-sm">
+            <i class="bi bi-play-fill me-1"></i>Run Now
+          </button>
+        </form>
+        <form method="POST" action="{{ url_for('scheduler_run_now', sid=s.id) }}" class="d-inline">
+          <input type="hidden" name="dry_run" value="1">
+          <button class="btn btn-outline-primary btn-sm">
+            <i class="bi bi-eye me-1"></i>Dry Run
+          </button>
+        </form>
+        <form method="POST" action="{{ url_for('scheduler_toggle', sid=s.id) }}" class="d-inline">
+          <button class="btn btn-outline-{{ 'warning' if s.enabled else 'success' }} btn-sm">
+            <i class="bi {{ 'bi-pause-fill' if s.enabled else 'bi-play-fill' }} me-1"></i>
+            {{ 'Pause' if s.enabled else 'Resume' }}
+          </button>
+        </form>
+        <form method="POST" action="{{ url_for('scheduler_delete', sid=s.id) }}" class="d-inline"
+              onsubmit="return confirm('Delete this schedule?')">
+          <button class="btn btn-outline-danger btn-sm">
+            <i class="bi bi-trash me-1"></i>Delete
+          </button>
+        </form>
+        <span class="text-muted small ms-auto align-self-center">
+          Ran {{ s.run_count or 0 }} time{{ 's' if (s.run_count or 0) != 1 else '' }}
+        </span>
+      </div>
+    </div>
+  </div>
+</div>
+{% endfor %}
+</div>
+
+{% else %}
+<div class="card mb-4">
+  <div class="card-body text-center py-5">
+    <i class="bi bi-calendar-x display-4 text-muted mb-3 d-block"></i>
+    <h5 class="text-muted">No schedules yet</h5>
+    <p class="text-muted mb-4">Create a schedule to automatically send fee challans every month.</p>
+    <button class="btn btn-primary btn-lg px-5" data-bs-toggle="modal" data-bs-target="#addModal">
+      <i class="bi bi-plus-lg me-2"></i>Create First Schedule
+    </button>
+  </div>
+</div>
+{% endif %}
+
+<!-- ── How it works ──────────────────────────────────────────────────────────── -->
+<div class="card">
+  <div class="card-header bg-white fw-semibold"><i class="bi bi-info-circle me-2 text-primary"></i>How Scheduled Sending Works</div>
+  <div class="card-body">
+    <div class="row g-3">
+      <div class="col-md-3 text-center">
+        <div class="rounded-circle d-inline-flex align-items-center justify-content-center mb-2"
+             style="width:48px;height:48px;background:#EFF6FF">
+          <i class="bi bi-1-circle-fill text-primary fs-5"></i>
+        </div>
+        <div class="fw-semibold small">Set a schedule</div>
+        <div class="text-muted" style="font-size:.82rem">Choose school, file, day of month, and time</div>
+      </div>
+      <div class="col-md-3 text-center">
+        <div class="rounded-circle d-inline-flex align-items-center justify-content-center mb-2"
+             style="width:48px;height:48px;background:#F0FFF4">
+          <i class="bi bi-2-circle-fill text-success fs-5"></i>
+        </div>
+        <div class="fw-semibold small">Upload your Excel</div>
+        <div class="text-muted" style="font-size:.82rem">Place the fee data file in Students → Upload</div>
+      </div>
+      <div class="col-md-3 text-center">
+        <div class="rounded-circle d-inline-flex align-items-center justify-content-center mb-2"
+             style="width:48px;height:48px;background:#FFFBEB">
+          <i class="bi bi-3-circle-fill text-warning fs-5"></i>
+        </div>
+        <div class="fw-semibold small">Dashboard runs 24/7</div>
+        <div class="text-muted" style="font-size:.82rem">Keep the dashboard open — it checks every minute</div>
+      </div>
+      <div class="col-md-3 text-center">
+        <div class="rounded-circle d-inline-flex align-items-center justify-content-center mb-2"
+             style="width:48px;height:48px;background:#FFF1F2">
+          <i class="bi bi-4-circle-fill text-danger fs-5"></i>
+        </div>
+        <div class="fw-semibold small">Auto-sends on due date</div>
+        <div class="text-muted" style="font-size:.82rem">Challans go out automatically — check History for results</div>
+      </div>
+    </div>
+    <div class="alert alert-warning mt-3 mb-0 py-2" style="font-size:.85rem">
+      <i class="bi bi-exclamation-triangle me-1"></i>
+      <strong>Important:</strong> The dashboard must be running on the computer for schedules to fire. Use
+      <code>START_DASHBOARD.bat</code> to keep it open, or set it as a Windows startup item.
+    </div>
+  </div>
+</div>
+
+<!-- ══ Add Schedule Modal ════════════════════════════════════════════════════ -->
+<div class="modal fade" id="addModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header" style="background:#1E3A5F;color:#fff">
+        <h5 class="modal-title"><i class="bi bi-calendar-plus me-2"></i>New Schedule</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <form method="POST" action="{{ url_for('scheduler_add') }}">
+        <div class="modal-body">
+          <div class="mb-3">
+            <label class="form-label fw-semibold">Schedule Name</label>
+            <input name="label" class="form-control" placeholder="e.g. May 2026 Fee Challans"
+                   value="Monthly Fee Challans">
+          </div>
+          <div class="mb-3">
+            <label class="form-label fw-semibold">School <span class="text-danger">*</span></label>
+            <select name="school_id" class="form-select" required>
+              {% for sid, p in schools.items() %}
+              <option value="{{ sid }}">{{ p.name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="mb-3">
+            <label class="form-label fw-semibold">Excel File <span class="text-danger">*</span></label>
+            <select name="file_name" class="form-select" required>
+              <option value="">— select uploaded file —</option>
+              {% for f in input_files %}
+              <option value="{{ f }}">{{ f }}</option>
+              {% endfor %}
+            </select>
+            <div class="form-text">
+              File not listed? <a href="{{ url_for('students') }}">Upload it first → Students → Upload File</a>
+            </div>
+          </div>
+          <div class="mb-3">
+            <label class="form-label fw-semibold">Send on day <span class="text-danger">*</span></label>
+            <div class="row g-2 align-items-center">
+              <div class="col-auto">
+                <input type="number" name="day" class="form-control" style="width:80px"
+                       min="1" max="31" value="1" required>
+              </div>
+              <div class="col-auto text-muted">of every month at</div>
+              <div class="col-auto">
+                <input type="number" name="hour" class="form-control" style="width:75px"
+                       min="0" max="23" value="9" required>
+              </div>
+              <div class="col-auto text-muted fw-bold">:</div>
+              <div class="col-auto">
+                <input type="number" name="minute" class="form-control" style="width:75px"
+                       min="0" max="59" value="0" required>
+              </div>
+            </div>
+            <div class="form-text">24-hour format. e.g. 9:00 = 9 AM, 14:30 = 2:30 PM</div>
+          </div>
+          <div id="nextRunPreview" class="alert alert-info py-2 mb-0" style="font-size:.85rem">
+            <i class="bi bi-clock me-1"></i>Next run: calculating…
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-primary px-4">
+            <i class="bi bi-calendar-check me-2"></i>Create Schedule
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+// Auto-refresh if any job is "Running…"
+{% if schedules %}
+const running = {{ schedules | selectattr('last_status','equalto','Running…') | list | length }};
+if (running > 0) {
+  setTimeout(() => location.reload(), 8000);
+  document.querySelectorAll('.card').forEach(c => {
+    if (c.textContent.includes('Running…')) {
+      c.querySelector('.card-body > div:last-child')?.insertAdjacentHTML('beforeend',
+        '<div class="mt-2 text-muted small"><span class="spinner-border spinner-border-sm me-1"></span>Job running — page refreshes automatically…</div>');
+    }
+  });
+}
+{% endif %}
+
+// Live "next run" preview in the add modal
+function updateNextRunPreview() {
+  const day    = parseInt(document.querySelector('[name=day]').value)   || 1;
+  const hour   = parseInt(document.querySelector('[name=hour]').value)  || 0;
+  const minute = parseInt(document.querySelector('[name=minute]').value)|| 0;
+  const now    = new Date();
+
+  let candidate = new Date(now.getFullYear(), now.getMonth(), day, hour, minute, 0);
+  if (candidate <= now) {
+    candidate.setMonth(candidate.getMonth() + 1);
+  }
+
+  const opts = { year:'numeric', month:'short', day:'numeric', hour:'2-digit', minute:'2-digit' };
+  document.getElementById('nextRunPreview').innerHTML =
+    `<i class="bi bi-clock me-1"></i><strong>Next run:</strong> ${candidate.toLocaleString('en-PK', opts)}`;
+}
+
+['[name=day]','[name=hour]','[name=minute]'].forEach(sel => {
+  document.querySelector(sel)?.addEventListener('input', updateNextRunPreview);
+});
+document.getElementById('addModal').addEventListener('show.bs.modal', updateNextRunPreview);
+</script>
+{% endblock %}

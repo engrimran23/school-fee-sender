@@ -1,0 +1,62 @@
+{% extends 'base.html' %}
+{% block title %}Send Challans{% endblock %}
+{% block content %}
+<h4 class="page-title"><i class="bi bi-send-fill me-2"></i>Send Fee Challans</h4>
+
+<div class="card">
+  <div class="card-body">
+    <form method="POST">
+      <div class="row g-4">
+        <div class="col-md-6">
+          <label class="form-label">Select School <span class="text-danger">*</span></label>
+          <select name="school_id" class="form-select" required>
+            {% for sid, p in schools.items() %}
+            <option value="{{ sid }}">{{ p.name }}</option>
+            {% endfor %}
+          </select>
+          <div class="form-text">The challan PDF will use this school's logo and colours.</div>
+        </div>
+        <div class="col-md-6">
+          <label class="form-label">Select Fee Data File <span class="text-danger">*</span></label>
+          <select name="file_name" class="form-select" required>
+            <option value="">— Choose a file —</option>
+            {% for f in input_files %}
+            <option value="{{ f.name }}">{{ f.name }}</option>
+            {% endfor %}
+          </select>
+          <div class="form-text">
+            File not listed? <a href="{{ url_for('students') }}">Upload it here</a> first.
+          </div>
+        </div>
+        <div class="col-12">
+          <div class="form-check form-switch">
+            <input class="form-check-input" type="checkbox" name="dry_run" value="1" id="dryRun">
+            <label class="form-check-label" for="dryRun">
+              <strong>Dry Run</strong> — generate challans but do NOT send (for testing)
+            </label>
+          </div>
+        </div>
+      </div>
+      <div class="mt-4">
+        <button type="submit" class="btn btn-primary btn-lg">
+          <i class="bi bi-eye me-2"></i>Preview Before Sending
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Instructions -->
+<div class="card mt-4">
+  <div class="card-header bg-white"><i class="bi bi-info-circle me-2"></i>How to Send</div>
+  <div class="card-body">
+    <ol class="mb-0">
+      <li class="mb-2">Select the <strong>school</strong> — the PDF challan will use its logo and bank details.</li>
+      <li class="mb-2">Select the <strong>Excel file</strong> containing student fee records.</li>
+      <li class="mb-2">Click <strong>Preview</strong> to review the list before sending.</li>
+      <li class="mb-2">Chrome will open automatically and log into WhatsApp Web.</li>
+      <li>Scan the QR code once — the session is saved so you won't need to scan again next time.</li>
+    </ol>
+  </div>
+</div>
+{% endblock %}

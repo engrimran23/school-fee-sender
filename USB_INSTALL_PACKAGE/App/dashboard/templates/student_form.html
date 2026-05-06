@@ -1,0 +1,63 @@
+{% extends 'base.html' %}
+{% block title %}{{ 'Edit' if student else 'Add' }} Student{% endblock %}
+{% block content %}
+<div class="d-flex align-items-center mb-4">
+  <a href="{{ url_for('students') }}" class="btn btn-outline-secondary btn-sm me-3"><i class="bi bi-arrow-left"></i></a>
+  <h4 class="page-title mb-0">{{ 'Edit' if student else 'Add' }} Student</h4>
+</div>
+<div class="card">
+  <div class="card-body">
+    <form method="POST">
+      <div class="row g-3">
+        <div class="col-md-6">
+          <label class="form-label">Full Name <span class="text-danger">*</span></label>
+          <input name="name" class="form-control" value="{{ student.name if student else '' }}" required>
+        </div>
+        <div class="col-md-3">
+          <label class="form-label">Class <span class="text-danger">*</span></label>
+          <input name="class_name" class="form-control" value="{{ student.class_name if student else '' }}" placeholder="e.g. 5-A" required>
+        </div>
+        <div class="col-md-3">
+          <label class="form-label">Roll Number <span class="text-danger">*</span></label>
+          <input name="roll_number" class="form-control" value="{{ student.roll_number if student else '' }}" required>
+        </div>
+        <div class="col-md-6">
+          <label class="form-label">Parent Phone <span class="text-danger">*</span></label>
+          <input name="parent_phone" class="form-control" value="{{ student.parent_phone if student else '' }}" placeholder="+923001234567" required>
+        </div>
+        {% if not student %}
+        <div class="col-12"><hr><h5 class="text-primary">Fee Details (optional)</h5></div>
+        <div class="col-md-3">
+          <label class="form-label">Tuition Fee</label>
+          <input name="tuition_fee" type="number" class="form-control" placeholder="0">
+        </div>
+        <div class="col-md-3">
+          <label class="form-label">Transport Fee</label>
+          <input name="transport_fee" type="number" class="form-control" placeholder="0">
+        </div>
+        <div class="col-md-3">
+          <label class="form-label">Other Fees</label>
+          <input name="other_fees" type="number" class="form-control" placeholder="0">
+        </div>
+        <div class="col-md-3">
+          <label class="form-label">Total Amount</label>
+          <input name="total_amount" type="number" class="form-control" placeholder="0">
+        </div>
+        <div class="col-md-3">
+          <label class="form-label">Outstanding Balance</label>
+          <input name="outstanding_balance" type="number" class="form-control" placeholder="Leave blank = Total Amount">
+        </div>
+        <div class="col-md-3">
+          <label class="form-label">Due Date</label>
+          <input name="due_date" type="date" class="form-control">
+        </div>
+        {% endif %}
+      </div>
+      <div class="mt-4 d-flex gap-2">
+        <button type="submit" class="btn btn-primary px-5"><i class="bi bi-save me-2"></i>Save</button>
+        <a href="{{ url_for('students') }}" class="btn btn-outline-secondary">Cancel</a>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

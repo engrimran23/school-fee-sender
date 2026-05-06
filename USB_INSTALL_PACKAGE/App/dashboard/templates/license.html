@@ -1,0 +1,426 @@
+{% extends 'base.html' %}
+{% block title %}License — School Fee Sender{% endblock %}
+{% block content %}
+<h4 class="page-title"><i class="bi bi-patch-check me-2"></i>License Details</h4>
+
+{% if lc.status == 'active' %}
+  {% if lc.days_left is not none and lc.days_left <= 7 %}
+    {% set badge_bg = '#78350f' %}{% set badge_color = '#fef3c7' %}
+    {% set badge_icon = 'bi-exclamation-triangle-fill' %}{% set badge_label = 'EXPIRING SOON' %}
+  {% else %}
+    {% set badge_bg = '#064e3b' %}{% set badge_color = '#6ee7b7' %}
+    {% set badge_icon = 'bi-patch-check-fill' %}{% set badge_label = 'ACTIVE' %}
+  {% endif %}
+{% elif lc.status == 'expired' %}
+  {% set badge_bg = '#7f1d1d' %}{% set badge_color = '#fca5a5' %}
+  {% set badge_icon = 'bi-x-octagon-fill' %}{% set badge_label = 'EXPIRED' %}
+{% elif lc.status == 'suspended' %}
+  {% set badge_bg = '#4c1d95' %}{% set badge_color = '#c4b5fd' %}
+  {% set badge_icon = 'bi-slash-circle-fill' %}{% set badge_label = 'SUSPENDED' %}
+{% else %}
+  {% set badge_bg = '#374151' %}{% set badge_color = '#d1d5db' %}
+  {% set badge_icon = 'bi-question-circle-fill' %}{% set badge_label = 'NOT FOUND' %}
+{% endif %}
+
+<div class="row g-4">
+
+  <!-- ── Status hero card ───────────────────────────────────────────────── -->
+  <div class="col-12">
+    <div class="card" style="border-top:5px solid {{ badge_bg }};">
+      <div class="card-body d-flex align-items-center gap-4 py-4 flex-wrap">
+        <div style="width:72px;height:72px;border-radius:50%;background:{{ badge_bg }};
+                    display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+          <i class="bi {{ badge_icon }} fs-2" style="color:{{ badge_color }}"></i>
+        </div>
+        <div class="flex-grow-1">
+          <div class="d-flex align-items-center gap-2 mb-1 flex-wrap">
+            <h5 class="mb-0 fw-bold">License Status</h5>
+            <span class="badge px-3 py-2"
+                  style="background:{{ badge_bg }};color:{{ badge_color }};font-size:.78rem;letter-spacing:.06em">
+              {{ badge_label }}
+            </span>
+          </div>
+          {% if lc.status == 'active' and lc.days_left is not none %}
+            {% if lc.days_left <= 7 %}
+            <p class="text-muted mb-0">Expires in <strong>{{ lc.days_left }} day{% if lc.days_left != 1 %}s{% endif %}</strong> on <strong>{{ lc.expiry_date }}</strong>.</p>
+            {% else %}
+            <p class="text-muted mb-0"><strong>{{ lc.days_left }} day{% if lc.days_left != 1 %}s{% endif %}</strong> remaining — expires <strong>{{ lc.expiry_date }}</strong>.</p>
+            {% endif %}
+          {% elif lc.status == 'expired' %}
+          <p class="text-danger mb-0">Expired on <strong>{{ lc.expiry_date }}</strong>. Sending is disabled.</p>
+          {% elif lc.status == 'suspended' %}
+          <p class="text-muted mb-0">Suspended by administrator.</p>
+          {% else %}
+          <p class="text-muted mb-0">No <code>license.lic</code> found.</p>
+          {% endif %}
+        </div>
+        <!-- Renew button always visible -->
+        <button class="btn btn-danger px-4" data-bs-toggle="modal" data-bs-target="#renewModal" style="flex-shrink:0;">
+          <i class="bi bi-arrow-clockwise me-2"></i>Renew License
+        </button>
+      </div>
+    </div>
+  </div>
+
+  {% if lc.status not in ('not_found', 'invalid') %}
+
+  <!-- ── License details ────────────────────────────────────────────────── -->
+  <div class="col-md-7">
+    <div class="card h-100">
+      <div class="card-header bg-white fw-semibold">
+        <i class="bi bi-file-text me-2 text-primary"></i>License Information
+      </div>
+      <div class="card-body p-0">
+        <table class="table mb-0">
+          <tbody>
+            <tr>
+              <td class="ps-4 text-muted" style="width:42%;font-size:.88rem;font-weight:600">School Name</td>
+              <td class="fw-semibold">{{ lc.school_name or '—' }}</td>
+            </tr>
+            <tr>
+              <td class="ps-4 text-muted" style="font-size:.88rem;font-weight:600">License Key</td>
+              <td><code class="text-primary">{{ lc.license_key or '—' }}</code></td>
+            </tr>
+            <tr>
+              <td class="ps-4 text-muted" style="font-size:.88rem;font-weight:600">Plan Type</td>
+              <td>
+                {% if lc.plan_type == 'trial' %}
+                  <span class="badge" style="background:#0e7490;color:#cffafe">Trial — 7 days</span>
+                {% elif lc.plan_type == 'monthly' %}
+                  <span class="badge" style="background:#1d4ed8;color:#bfdbfe">Monthly — 30 days</span>
+                {% elif lc.plan_type == 'yearly' %}
+                  <span class="badge" style="background:#065f46;color:#a7f3d0">Yearly — 365 days</span>
+                {% else %}
+                  <span class="text-muted">{{ lc.plan_type }}</span>
+                {% endif %}
+              </td>
+            </tr>
+            <tr>
+              <td class="ps-4 text-muted" style="font-size:.88rem;font-weight:600">Expiry Date</td>
+              <td class="fw-semibold">{{ lc.expiry_date }}</td>
+            </tr>
+            <tr>
+              <td class="ps-4 text-muted" style="font-size:.88rem;font-weight:600">Days Remaining</td>
+              <td>
+                {% if lc.days_left is not none and lc.days_left > 0 %}
+                  <span class="fw-semibold {% if lc.days_left <= 7 %}text-warning{% else %}text-success{% endif %}">
+                    {{ lc.days_left }} day{% if lc.days_left != 1 %}s{% endif %}
+                  </span>
+                {% else %}
+                  <span class="text-danger fw-semibold">Expired</span>
+                {% endif %}
+              </td>
+            </tr>
+            <tr>
+              <td class="ps-4 text-muted" style="font-size:.88rem;font-weight:600">Admin Contact</td>
+              <td class="text-muted">{{ lc.admin_phone or '—' }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Usage ring ─────────────────────────────────────────────────────── -->
+  <div class="col-md-5">
+    <div class="card h-100">
+      <div class="card-header bg-white fw-semibold">
+        <i class="bi bi-bar-chart me-2 text-primary"></i>License Usage
+      </div>
+      <div class="card-body d-flex flex-column justify-content-center gap-4 py-4">
+        <div class="text-center">
+          <div style="position:relative;display:inline-block;width:130px;height:130px;">
+            <svg width="130" height="130" viewBox="0 0 130 130">
+              <circle cx="65" cy="65" r="54" fill="none" stroke="#e5e7eb" stroke-width="12"/>
+              <circle cx="65" cy="65" r="54" fill="none"
+                      stroke="{% if lc.status == 'expired' %}#EF4444{% elif progress >= 85 %}#F59E0B{% else %}#10B981{% endif %}"
+                      stroke-width="12"
+                      stroke-dasharray="{{ (progress / 100 * 339.3)|round(1) }} 339.3"
+                      stroke-dashoffset="84.8"
+                      stroke-linecap="round"/>
+            </svg>
+            <div style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);text-align:center;">
+              <div class="fs-4 fw-bold {% if lc.status == 'expired' %}text-danger{% elif progress >= 85 %}text-warning{% else %}text-success{% endif %}">
+                {{ progress }}%
+              </div>
+              <div class="text-muted" style="font-size:.7rem">used</div>
+            </div>
+          </div>
+        </div>
+        <div>
+          <div class="d-flex justify-content-between text-muted mb-1" style="font-size:.82rem">
+            <span>{{ days_used }} days used</span>
+            <span>{{ total_days }} days total</span>
+          </div>
+          <div class="progress" style="height:8px;border-radius:4px;">
+            <div class="progress-bar {% if lc.status == 'expired' %}bg-danger{% elif progress >= 85 %}bg-warning{% else %}bg-success{% endif %}"
+                 style="width:{{ progress }}%;border-radius:4px;"></div>
+          </div>
+          <div class="text-center mt-3">
+            <button class="btn btn-sm btn-outline-danger" data-bs-toggle="modal" data-bs-target="#renewModal">
+              <i class="bi bi-arrow-clockwise me-1"></i>Renew Now
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Payment history ────────────────────────────────────────────────── -->
+  {% if lc.payment_history %}
+  <div class="col-12">
+    <div class="card">
+      <div class="card-header bg-white fw-semibold">
+        <i class="bi bi-receipt me-2 text-primary"></i>Payment History
+      </div>
+      <div class="card-body p-0">
+        <table class="table mb-0">
+          <thead>
+            <tr>
+              <th class="ps-4">Date</th>
+              <th>Plan</th>
+              <th>Payer</th>
+              <th>Amount (Rs.)</th>
+              <th>Transaction Ref</th>
+              <th>New Expiry</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for p in lc.payment_history | reverse %}
+            <tr>
+              <td class="ps-4">{{ p.date }}</td>
+              <td>
+                {% if p.plan_type == 'monthly' %}<span class="badge" style="background:#1d4ed8;color:#bfdbfe">Monthly</span>
+                {% elif p.plan_type == 'yearly' %}<span class="badge" style="background:#065f46;color:#a7f3d0">Yearly</span>
+                {% else %}<span class="badge bg-secondary">{{ p.plan_type }}</span>{% endif %}
+              </td>
+              <td>{{ p.payer_name or '—' }}</td>
+              <td class="fw-semibold">{{ p.amount_paid or '—' }}</td>
+              <td><code>{{ p.transaction_ref }}</code></td>
+              <td>{{ p.new_expiry }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
+  {% else %}
+
+  <!-- No license -->
+  <div class="col-12">
+    <div class="card text-center py-5" style="border:2px dashed #CBD5E1;">
+      <i class="bi bi-file-earmark-x display-4 text-muted mb-3"></i>
+      <h5 class="text-muted">No License File Found</h5>
+      <p class="text-muted mb-3">Run <code>For_Owner/generate_license.py</code> to activate this system.</p>
+      <div>
+        <button class="btn btn-danger px-4" data-bs-toggle="modal" data-bs-target="#renewModal">
+          <i class="bi bi-arrow-clockwise me-2"></i>Renew / Activate License
+        </button>
+      </div>
+    </div>
+  </div>
+
+  {% endif %}
+
+</div>
+
+<!-- ══════════════════════════════════════════════════════════════════════════
+     Renew License Modal
+══════════════════════════════════════════════════════════════════════════ -->
+<div class="modal fade" id="renewModal" tabindex="-1" aria-labelledby="renewModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered">
+    <div class="modal-content">
+
+      <div class="modal-header" style="background:#1E3A5F;color:#fff;border-radius:12px 12px 0 0;">
+        <h5 class="modal-title" id="renewModalLabel">
+          <i class="bi bi-arrow-clockwise me-2"></i>Renew License
+        </h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+
+      <div class="modal-body p-0">
+
+        <!-- Tabs -->
+        <ul class="nav nav-tabs px-4 pt-3" id="renewTabs">
+          <li class="nav-item">
+            <button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tabPayInfo">
+              <i class="bi bi-bank me-1"></i>Payment Details
+            </button>
+          </li>
+          <li class="nav-item">
+            <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabSubmit">
+              <i class="bi bi-send me-1"></i>Submit Payment
+            </button>
+          </li>
+        </ul>
+
+        <div class="tab-content px-4 py-3">
+
+          <!-- ── Tab 1: Payment info ───────────────────────────────────── -->
+          <div class="tab-pane fade show active" id="tabPayInfo">
+
+            <!-- Pricing cards -->
+            <div class="row g-3 mb-4 mt-1">
+              <div class="col-md-4">
+                <div class="card text-center p-3" style="border:2px solid #0e7490;">
+                  <div class="fw-bold mb-1" style="color:#0e7490">Trial</div>
+                  <div class="fs-5 fw-bold">Free</div>
+                  <div class="text-muted small">7 days</div>
+                </div>
+              </div>
+              <div class="col-md-4">
+                <div class="card text-center p-3" style="border:2px solid #1d4ed8;">
+                  <div class="fw-bold mb-1" style="color:#1d4ed8">Monthly</div>
+                  <div class="fs-5 fw-bold">
+                    Rs. {{ lc.monthly_price if lc.monthly_price else '—' }}
+                  </div>
+                  <div class="text-muted small">30 days</div>
+                </div>
+              </div>
+              <div class="col-md-4">
+                <div class="card text-center p-3" style="border:2px solid #065f46;position:relative;">
+                  <span class="badge bg-success" style="position:absolute;top:-10px;left:50%;transform:translateX(-50%);font-size:.7rem">Best Value</span>
+                  <div class="fw-bold mb-1" style="color:#065f46">Yearly</div>
+                  <div class="fs-5 fw-bold">
+                    Rs. {{ lc.yearly_price if lc.yearly_price else '—' }}
+                  </div>
+                  <div class="text-muted small">365 days</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Bank details -->
+            {% if lc.bank_name or lc.account_number %}
+            <div class="card mb-3" style="background:#F8FAFF;border:1px solid #e0e7ef;">
+              <div class="card-body">
+                <h6 class="fw-bold mb-3"><i class="bi bi-bank me-2 text-primary"></i>Bank Transfer Details</h6>
+                <div class="row g-2 align-items-center">
+                  <div class="col-sm-4 text-muted" style="font-size:.88rem;font-weight:600">Bank Name</div>
+                  <div class="col-sm-8 fw-semibold">{{ lc.bank_name or '—' }}</div>
+
+                  <div class="col-sm-4 text-muted" style="font-size:.88rem;font-weight:600">Account Title</div>
+                  <div class="col-sm-8 fw-semibold">{{ lc.account_title or '—' }}</div>
+
+                  <div class="col-sm-4 text-muted" style="font-size:.88rem;font-weight:600">Account Number</div>
+                  <div class="col-sm-8 d-flex align-items-center gap-2">
+                    <code class="text-primary">{{ lc.account_number or '—' }}</code>
+                    <button class="btn btn-link btn-sm p-0 text-muted"
+                            onclick="copyText('{{ lc.account_number }}', this)" title="Copy">
+                      <i class="bi bi-clipboard"></i>
+                    </button>
+                  </div>
+
+                  {% if lc.iban %}
+                  <div class="col-sm-4 text-muted" style="font-size:.88rem;font-weight:600">IBAN</div>
+                  <div class="col-sm-8 d-flex align-items-center gap-2">
+                    <code class="text-primary">{{ lc.iban }}</code>
+                    <button class="btn btn-link btn-sm p-0 text-muted"
+                            onclick="copyText('{{ lc.iban }}', this)" title="Copy">
+                      <i class="bi bi-clipboard"></i>
+                    </button>
+                  </div>
+                  {% endif %}
+
+                  {% if lc.branch %}
+                  <div class="col-sm-4 text-muted" style="font-size:.88rem;font-weight:600">Branch</div>
+                  <div class="col-sm-8">{{ lc.branch }}</div>
+                  {% endif %}
+                </div>
+              </div>
+            </div>
+            {% endif %}
+
+            <!-- Contact support -->
+            <div class="d-flex gap-2 flex-wrap mb-2">
+              {% if lc.support_phone %}
+              <a href="https://wa.me/{{ lc.support_phone | replace('+','') | replace('-','') | replace(' ','') }}"
+                 target="_blank" class="btn btn-success btn-sm">
+                <i class="bi bi-whatsapp me-1"></i>WhatsApp Support
+              </a>
+              {% endif %}
+              {% if lc.support_email %}
+              <a href="mailto:{{ lc.support_email }}?subject=License Renewal - {{ lc.school_name }}"
+                 class="btn btn-outline-primary btn-sm">
+                <i class="bi bi-envelope me-1"></i>Email Support
+              </a>
+              {% endif %}
+            </div>
+            <p class="text-muted small mb-0">
+              After payment, click <strong>Submit Payment</strong> tab to enter your transaction reference and activate.
+            </p>
+
+          </div><!-- /tabPayInfo -->
+
+          <!-- ── Tab 2: Submit payment form ────────────────────────────── -->
+          <div class="tab-pane fade" id="tabSubmit">
+            <form method="POST" action="{{ url_for('license_renew') }}">
+              <div class="row g-3 mt-1">
+
+                <div class="col-md-6">
+                  <label class="form-label">Select Plan <span class="text-danger">*</span></label>
+                  <select name="plan_type" class="form-select" required>
+                    <option value="">— Choose plan —</option>
+                    <option value="monthly">Monthly (30 days)
+                      {% if lc.monthly_price %} — Rs. {{ lc.monthly_price }}{% endif %}
+                    </option>
+                    <option value="yearly">Yearly (365 days)
+                      {% if lc.yearly_price %} — Rs. {{ lc.yearly_price }}{% endif %}
+                    </option>
+                    <option value="trial">Trial (7 days — Free)</option>
+                  </select>
+                </div>
+
+                <div class="col-md-6">
+                  <label class="form-label">Amount Paid (Rs.) <span class="text-danger">*</span></label>
+                  <input name="amount_paid" class="form-control" placeholder="e.g. 5000" required>
+                </div>
+
+                <div class="col-md-6">
+                  <label class="form-label">Your Name <span class="text-danger">*</span></label>
+                  <input name="payer_name" class="form-control" placeholder="Full name" required>
+                </div>
+
+                <div class="col-md-6">
+                  <label class="form-label">Transaction Reference <span class="text-danger">*</span></label>
+                  <input name="transaction_ref" class="form-control"
+                         placeholder="Bank TXN ID / Receipt no." required>
+                  <div class="form-text">Found on your bank receipt or transfer confirmation.</div>
+                </div>
+
+                <div class="col-12">
+                  <div class="alert alert-info py-2 mb-0" style="font-size:.85rem;">
+                    <i class="bi bi-info-circle me-1"></i>
+                    Submitting activates your license immediately. Ensure your payment is complete before submitting.
+                  </div>
+                </div>
+
+                <div class="col-12 d-flex gap-2">
+                  <button type="submit" class="btn btn-danger px-4">
+                    <i class="bi bi-patch-check me-2"></i>Confirm &amp; Activate
+                  </button>
+                  <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                </div>
+
+              </div>
+            </form>
+          </div><!-- /tabSubmit -->
+
+        </div><!-- /tab-content -->
+      </div><!-- /modal-body -->
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+function copyText(text, btn) {
+  navigator.clipboard.writeText(text).then(() => {
+    btn.innerHTML = '<i class="bi bi-check2 text-success"></i>';
+    setTimeout(() => btn.innerHTML = '<i class="bi bi-clipboard"></i>', 2000);
+  });
+}
+</script>
+{% endblock %}

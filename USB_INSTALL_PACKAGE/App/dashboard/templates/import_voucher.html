@@ -1,0 +1,313 @@
+{% extends 'base.html' %}
+{% block title %}Apply Voucher Style{% endblock %}
+{% block content %}
+
+<div class="d-flex align-items-center mb-4">
+  <a href="{{ url_for('schools') }}" class="btn btn-outline-secondary btn-sm me-3"><i class="bi bi-arrow-left"></i></a>
+  <div>
+    <h4 class="page-title mb-0"><i class="bi bi-magic me-2"></i>Apply Existing Voucher Style</h4>
+    <div class="text-muted small">Drag any school fee voucher — logo, colours and details apply to all future PDFs automatically</div>
+  </div>
+</div>
+
+<!-- ══ STEP 1: Drag & Drop ══════════════════════════════════════════════════ -->
+{% if step == 1 %}
+<div class="card">
+  <div class="card-body p-5">
+
+    <form method="POST" enctype="multipart/form-data" id="uploadForm">
+      <div id="dropZone"
+           class="rounded-4 p-5 text-center"
+           style="border:3px dashed #CBD5E1;background:linear-gradient(135deg,#F0F7FF,#F8FAFF);
+                  cursor:pointer;transition:all .25s;min-height:300px;
+                  display:flex;flex-direction:column;align-items:center;justify-content:center;">
+
+        <div id="defaultState">
+          <i class="bi bi-file-earmark-arrow-up display-2 mb-3" style="color:#2563EB;opacity:.8"></i>
+          <h4 class="fw-bold mb-2" style="color:#1E3A5F">Drag your school fee voucher here</h4>
+          <p class="text-muted mb-4">PDF, PNG or JPG — logo, colours and school details are extracted automatically</p>
+          <button type="button" class="btn btn-primary btn-lg px-5"
+                  onclick="document.getElementById('fileInput').click()">
+            <i class="bi bi-folder2-open me-2"></i>Browse File
+          </button>
+        </div>
+
+        <div id="fileReady" class="d-none">
+          <i class="bi bi-file-earmark-check display-2 mb-3" style="color:#10B981"></i>
+          <h5 class="fw-bold mb-1" style="color:#065F46" id="selectedName"></h5>
+          <p class="text-muted mb-4">Ready to extract. Click the button below.</p>
+          <button type="submit" class="btn btn-success btn-lg px-5">
+            <i class="bi bi-stars me-2"></i>Extract & Apply Now
+          </button>
+          <br><button type="button" class="btn btn-link mt-2 text-muted"
+                  onclick="resetDrop()">Choose a different file</button>
+        </div>
+
+        <input id="fileInput" name="voucher_file" type="file"
+               accept=".pdf,.png,.jpg,.jpeg" class="d-none">
+      </div>
+    </form>
+
+    <div class="row g-3 mt-4">
+      <div class="col-md-4">
+        <div class="d-flex gap-3 align-items-start">
+          <div class="rounded-circle d-flex align-items-center justify-content-center flex-shrink-0"
+               style="width:40px;height:40px;background:#EFF6FF">
+            <i class="bi bi-image" style="color:#2563EB"></i>
+          </div>
+          <div>
+            <div class="fw-semibold">Logo Extracted</div>
+            <div class="text-muted small">Your school logo is pulled from the top of the voucher and embedded in all future PDFs</div>
+          </div>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="d-flex gap-3 align-items-start">
+          <div class="rounded-circle d-flex align-items-center justify-content-center flex-shrink-0"
+               style="width:40px;height:40px;background:#F0FFF4">
+            <i class="bi bi-palette" style="color:#10B981"></i>
+          </div>
+          <div>
+            <div class="fw-semibold">Colours Matched</div>
+            <div class="text-muted small">Table header and school name colours are auto-detected from your voucher</div>
+          </div>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="d-flex gap-3 align-items-start">
+          <div class="rounded-circle d-flex align-items-center justify-content-center flex-shrink-0"
+               style="width:40px;height:40px;background:#FFFBEB">
+            <i class="bi bi-bank" style="color:#D97706"></i>
+          </div>
+          <div>
+            <div class="fw-semibold">Details Pre-filled</div>
+            <div class="text-muted small">School name, address, phone, email and bank details are read from the voucher text</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+<!-- ══ STEP 2: Review & One-Click Apply ════════════════════════════════════ -->
+{% if step == 2 and extracted %}
+<form method="POST" enctype="multipart/form-data" id="applyForm">
+  <input type="hidden" name="logo_b64"      value="{{ extracted.logo_b64 or '' }}">
+  <input type="hidden" name="logo_ext"      value="{{ extracted.logo_ext or 'png' }}">
+  <input type="hidden" name="primary_color" value="{{ extracted.primary_color }}">
+  <input type="hidden" name="header_color"  value="{{ extracted.header_color }}">
+  <input type="hidden" name="tmp_token"     value="{{ extracted.tmp_token or '' }}">
+
+  <div class="row g-4">
+
+    <!-- Left: original voucher preview -->
+    <div class="col-lg-5">
+      <div class="card h-100">
+        <div class="card-header bg-white fw-semibold">
+          <i class="bi bi-file-earmark-image me-2"></i>Your Original Voucher
+        </div>
+        <div class="card-body text-center p-3">
+          <img src="data:{{ extracted.preview_mime }};base64,{{ extracted.preview_b64 }}"
+               class="img-fluid rounded shadow-sm" style="max-height:520px">
+        </div>
+      </div>
+    </div>
+
+    <!-- Right: what was extracted -->
+    <div class="col-lg-7 d-flex flex-column gap-4">
+
+      <!-- Extracted visuals -->
+      <div class="card">
+        <div class="card-header bg-white fw-semibold">
+          <i class="bi bi-stars me-2 text-warning"></i>Extracted from Your Voucher
+        </div>
+        <div class="card-body">
+          <div class="d-flex align-items-center gap-4 flex-wrap">
+
+            <!-- Logo -->
+            <div class="text-center">
+              <div class="text-muted small fw-semibold mb-2">LOGO</div>
+              <div style="width:100px;height:100px;border:2px solid #e5e7eb;border-radius:12px;
+                          background:#f8faff;display:flex;align-items:center;justify-content:center;overflow:hidden">
+                {% if extracted.logo_b64 %}
+                <img src="data:image/{{ extracted.logo_ext }};base64,{{ extracted.logo_b64 }}"
+                     style="max-width:96px;max-height:96px;object-fit:contain">
+                {% else %}
+                <div class="text-center p-2">
+                  <i class="bi bi-exclamation-circle text-warning fs-4 d-block"></i>
+                  <small class="text-muted">Not found<br>Upload below</small>
+                </div>
+                {% endif %}
+              </div>
+            </div>
+
+            <!-- Colours -->
+            <div>
+              <div class="text-muted small fw-semibold mb-2">COLOURS DETECTED</div>
+              <div class="d-flex gap-3 mb-2">
+                <div>
+                  <div style="width:60px;height:36px;border-radius:6px;background:{{ extracted.primary_color }};
+                              border:1px solid #e5e7eb;margin-bottom:4px"></div>
+                  <div class="text-muted" style="font-size:.75rem">Primary</div>
+                  <code style="font-size:.75rem">{{ extracted.primary_color }}</code>
+                </div>
+                <div>
+                  <div style="width:60px;height:36px;border-radius:6px;background:{{ extracted.header_color }};
+                              border:1px solid #e5e7eb;margin-bottom:4px"></div>
+                  <div class="text-muted" style="font-size:.75rem">Header</div>
+                  <code style="font-size:.75rem">{{ extracted.header_color }}</code>
+                </div>
+              </div>
+            </div>
+
+            <!-- Sample header preview -->
+            <div class="flex-grow-1">
+              <div class="text-muted small fw-semibold mb-2">VOUCHER HEADER PREVIEW</div>
+              <div style="border-radius:8px;overflow:hidden;border:1px solid #e5e7eb">
+                <div style="background:{{ extracted.header_color }};padding:8px 12px;display:flex;align-items:center;gap:10px">
+                  {% if extracted.logo_b64 %}
+                  <img src="data:image/{{ extracted.logo_ext }};base64,{{ extracted.logo_b64 }}"
+                       style="height:36px;background:#fff;padding:2px;border-radius:4px;object-fit:contain">
+                  {% endif %}
+                  <span style="color:#fff;font-weight:bold;font-size:.9rem">
+                    {{ extracted.name or 'SCHOOL NAME' }}
+                  </span>
+                </div>
+                <div style="background:{{ extracted.primary_color }};padding:5px 12px;color:#fff;font-size:.8rem;text-align:center">
+                  FEE CHALLAN
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Upload different logo if needed -->
+          <div class="mt-3 pt-3 border-top">
+            <label class="form-label small text-muted fw-semibold">
+              {% if extracted.logo_b64 %}Replace logo (optional){% else %}Upload logo manually{% endif %}
+            </label>
+            <input name="logo" type="file" accept="image/*" class="form-control form-control-sm" style="max-width:300px">
+          </div>
+        </div>
+      </div>
+
+      <!-- Extracted details — editable -->
+      <div class="card">
+        <div class="card-header bg-white d-flex justify-content-between align-items-center">
+          <span class="fw-semibold"><i class="bi bi-pencil-square me-2"></i>Confirm Details</span>
+          <span class="badge bg-success">Auto-filled from your voucher</span>
+        </div>
+        <div class="card-body">
+          <div class="row g-3">
+            <div class="col-md-5">
+              <label class="form-label">School ID <span class="text-danger">*</span>
+                <i class="bi bi-info-circle text-muted" title="Short unique code, no spaces"></i>
+              </label>
+              <input name="school_id" class="form-control"
+                     value="{{ extracted.name|lower|replace(' ','_')|replace('-','_')|truncate(20,False,'') if extracted.name else '' }}"
+                     placeholder="e.g. pak_turk_abdara" required>
+            </div>
+            <div class="col-md-7">
+              <label class="form-label">School Name <span class="text-danger">*</span></label>
+              <input name="name" class="form-control" value="{{ extracted.name }}" required>
+            </div>
+            <div class="col-12">
+              <label class="form-label">Address</label>
+              <input name="address" class="form-control" value="{{ extracted.address }}">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">Phone</label>
+              <input name="phone" class="form-control" value="{{ extracted.phone }}">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">Email</label>
+              <input name="email" class="form-control" value="{{ extracted.email }}">
+            </div>
+            <div class="col-md-4">
+              <label class="form-label">Bank Name</label>
+              <input name="bank_name" class="form-control" value="{{ extracted.bank_name }}">
+            </div>
+            <div class="col-md-4">
+              <label class="form-label">Account Number</label>
+              <input name="account_number" class="form-control" value="{{ extracted.account_number }}">
+            </div>
+            <div class="col-md-4">
+              <label class="form-label">Account Title</label>
+              <input name="account_title" class="form-control" value="{{ extracted.account_title }}">
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- BIG apply button -->
+      <div class="card" style="border:2px solid #10B981;background:#F0FFF4">
+        <div class="card-body p-4 text-center">
+          <div class="fw-bold fs-5 mb-1" style="color:#065F46">
+            <i class="bi bi-check-circle-fill me-2"></i>Ready to Apply
+          </div>
+          <div class="text-muted small mb-3">
+            This logo and style will be used on <strong>all fee vouchers</strong> generated for this school.
+          </div>
+          <button type="submit" class="btn btn-success btn-lg px-5 py-3 fw-bold" style="font-size:1.1rem">
+            <i class="bi bi-lightning-charge-fill me-2"></i>Apply to All Vouchers
+          </button>
+          <div class="mt-2">
+            <a href="{{ url_for('import_voucher') }}" class="btn btn-link text-muted btn-sm">
+              <i class="bi bi-arrow-left me-1"></i>Upload a different voucher
+            </a>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</form>
+{% endif %}
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+const zone  = document.getElementById('dropZone');
+const input = document.getElementById('fileInput');
+
+if (zone && input) {
+  // Drag events
+  ['dragover','dragenter'].forEach(ev => zone.addEventListener(ev, e => {
+    e.preventDefault();
+    zone.style.borderColor = '#2563EB';
+    zone.style.background  = 'linear-gradient(135deg,#DBEAFE,#EFF6FF)';
+  }));
+  ['dragleave','dragend'].forEach(ev => zone.addEventListener(ev, () => {
+    zone.style.borderColor = '#CBD5E1';
+    zone.style.background  = 'linear-gradient(135deg,#F0F7FF,#F8FAFF)';
+  }));
+  zone.addEventListener('drop', e => {
+    e.preventDefault();
+    zone.style.borderColor = '#CBD5E1';
+    zone.style.background  = 'linear-gradient(135deg,#F0F7FF,#F8FAFF)';
+    if (e.dataTransfer.files[0]) {
+      input.files = e.dataTransfer.files;
+      showReady(e.dataTransfer.files[0].name);
+    }
+  });
+  input.addEventListener('change', () => {
+    if (input.files[0]) showReady(input.files[0].name);
+  });
+}
+
+function showReady(name) {
+  document.getElementById('defaultState').classList.add('d-none');
+  document.getElementById('fileReady').classList.remove('d-none');
+  document.getElementById('selectedName').textContent = name;
+  document.getElementById('dropZone').style.borderColor = '#10B981';
+  document.getElementById('dropZone').style.background  = 'linear-gradient(135deg,#ECFDF5,#F0FFF4)';
+}
+function resetDrop() {
+  document.getElementById('defaultState').classList.remove('d-none');
+  document.getElementById('fileReady').classList.add('d-none');
+  document.getElementById('dropZone').style.borderColor = '#CBD5E1';
+  document.getElementById('dropZone').style.background  = 'linear-gradient(135deg,#F0F7FF,#F8FAFF)';
+}
+</script>
+{% endblock %}

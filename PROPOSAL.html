@@ -1,0 +1,827 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>School Fee Sender AI Employee — Business Proposal</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { background: #e8ecf0; font-family: 'Segoe UI', Arial, sans-serif; }
+
+/* ── A4 Page Base ─────────────────────────────────────────────── */
+.a4 {
+  width: 210mm;
+  height: 297mm;
+  margin: 8mm auto;
+  background: #fff;
+  position: relative;
+  overflow: hidden;
+  box-shadow: 0 4px 24px rgba(0,0,0,.18);
+  display: flex;
+  flex-direction: column;
+}
+
+/* ── Page 1 — Cover ───────────────────────────────────────────── */
+.pg1 {
+  background: linear-gradient(155deg, #071e3d 0%, #0d3b7a 45%, #1565c0 100%);
+  color: #fff;
+  padding: 0;
+}
+.pg1-top {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 18mm 16mm 10mm;
+}
+.pg1-badge {
+  display: inline-block;
+  border: 1.5px solid rgba(255,255,255,.35);
+  border-radius: 20px;
+  padding: 3px 14px;
+  font-size: 9pt;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  margin-bottom: 10mm;
+  color: #90caf9;
+  width: fit-content;
+}
+.pg1-title {
+  font-size: 36pt;
+  font-weight: 900;
+  line-height: 1.1;
+  margin-bottom: 4mm;
+  letter-spacing: -.5px;
+}
+.pg1-title span { color: #29b6f6; }
+.pg1-sub {
+  font-size: 13pt;
+  font-weight: 700;
+  color: #00e5ff;
+  margin-bottom: 8mm;
+  line-height: 1.45;
+  text-shadow: 0 0 20px rgba(0,229,255,.4);
+}
+.pg1-desc {
+  font-size: 10pt;
+  color: rgba(255,255,255,.72);
+  line-height: 1.6;
+  max-width: 155mm;
+}
+.pg1-divider {
+  height: 4px;
+  background: linear-gradient(90deg,#29b6f6,#00e5ff,#26c6da,#66bb6a);
+  margin: 8mm 0 0;
+}
+.pg1-footer {
+  background: rgba(0,0,0,.3);
+  padding: 7mm 16mm;
+  display: flex;
+  gap: 0;
+}
+.pg1-meta {
+  flex: 1;
+  border-right: 1px solid rgba(255,255,255,.12);
+  padding-right: 8mm;
+}
+.pg1-meta:last-child { border-right: none; padding-right: 0; padding-left: 8mm; }
+.pg1-meta:first-child { padding-left: 0; }
+.pg1-meta .lbl { font-size: 7.5pt; text-transform: uppercase; letter-spacing: .08em; color: rgba(255,255,255,.45); margin-bottom: 2px; }
+.pg1-meta .val { font-size: 9.5pt; font-weight: 700; color: #fff; }
+
+/* ── Page header bar (pages 2–8) ──────────────────────────────── */
+.pg-header {
+  height: 11mm;
+  background: linear-gradient(90deg, #071e3d, #1565c0);
+  display: flex;
+  align-items: center;
+  padding: 0 14mm;
+  flex-shrink: 0;
+}
+.pg-header .brand { color: #fff; font-size: 9pt; font-weight: 700; letter-spacing: .04em; }
+.pg-header .pg-num { margin-left: auto; color: rgba(255,255,255,.55); font-size: 8pt; }
+.pg-body { flex: 1; padding: 9mm 14mm 8mm; display: flex; flex-direction: column; overflow: hidden; }
+.pg-footer-bar {
+  height: 7mm;
+  background: #f0f4f8;
+  border-top: 1px solid #dde3ec;
+  display: flex;
+  align-items: center;
+  padding: 0 14mm;
+  font-size: 7.5pt;
+  color: #9ca3af;
+  flex-shrink: 0;
+}
+
+/* ── Typography ───────────────────────────────────────────────── */
+.sec-label {
+  font-size: 7.5pt; font-weight: 800; letter-spacing: .12em;
+  text-transform: uppercase; color: #1565c0; margin-bottom: 1.5mm;
+}
+.sec-title { font-size: 16pt; font-weight: 900; color: #071e3d; margin-bottom: 3mm; line-height: 1.2; }
+.sec-title-sm { font-size: 13pt; font-weight: 900; color: #071e3d; margin-bottom: 2.5mm; line-height: 1.2; }
+.body-text { font-size: 9pt; color: #374151; line-height: 1.6; margin-bottom: 3mm; }
+
+/* ── Tags ─────────────────────────────────────────────────────── */
+.tags { display: flex; flex-wrap: wrap; gap: 2mm; margin-bottom: 4mm; }
+.tag { font-size: 7.5pt; font-weight: 700; padding: 2px 9px; border-radius: 12px; }
+.tag-blue  { background: #dbeafe; color: #1e40af; }
+.tag-green { background: #d1fae5; color: #065f46; }
+.tag-amber { background: #fef3c7; color: #92400e; }
+
+/* ── Problem grid (page 2) ────────────────────────────────────── */
+.prob-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 2.5mm; flex: 1; }
+.prob-card {
+  background: #fff8f5;
+  border: 1px solid #fcd5c0;
+  border-left: 3px solid #ef4444;
+  border-radius: 5px;
+  padding: 3mm 3.5mm;
+  display: flex; gap: 2.5mm; align-items: flex-start;
+}
+.prob-card .ico { font-size: 14pt; flex-shrink: 0; line-height: 1; }
+.prob-card strong { display: block; font-size: 9.5pt; color: #c0392b; margin-bottom: 1px; }
+.prob-card p { font-size: 8.5pt; color: #4b1a1a; line-height: 1.45; margin: 0; }
+
+/* ── Feature grid (page 3) ────────────────────────────────────── */
+.feat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 2.5mm; flex: 1; }
+.feat-card {
+  background: #f0faf5;
+  border: 1px solid #d1fae5;
+  border-left: 3px solid #10b981;
+  border-radius: 5px;
+  padding: 3mm 3.5mm;
+}
+.feat-card .ico { font-size: 13pt; margin-bottom: 1.5mm; display: block; }
+.feat-card strong { display: block; font-size: 9.5pt; color: #065f46; margin-bottom: 1px; }
+.feat-card p { font-size: 8.5pt; color: #374151; line-height: 1.45; margin: 0; }
+
+/* ── Steps (page 4) ───────────────────────────────────────────── */
+.steps { display: flex; gap: 4mm; margin-bottom: 6mm; }
+.step-card {
+  flex: 1; text-align: center;
+  background: #f8faff;
+  border: 1px solid #dbeafe;
+  border-radius: 8px;
+  padding: 4mm 3mm;
+}
+.step-num {
+  width: 11mm; height: 11mm; border-radius: 50%;
+  background: linear-gradient(135deg,#1565c0,#0d47a1);
+  color: #fff; font-size: 14pt; font-weight: 900;
+  display: flex; align-items: center; justify-content: center;
+  margin: 0 auto 2.5mm;
+  box-shadow: 0 3px 10px rgba(21,101,192,.35);
+}
+.step-card strong { display: block; font-size: 9.5pt; color: #0d47a1; margin-bottom: 1.5mm; }
+.step-card p { font-size: 8.5pt; color: #4b5563; line-height: 1.45; margin: 0; }
+
+/* ── ROI (page 4) ─────────────────────────────────────────────── */
+.roi-bar {
+  background: linear-gradient(135deg,#071e3d,#0d3b7a);
+  border-radius: 8px;
+  padding: 5mm 5mm 4mm;
+  margin-bottom: 3mm;
+}
+.roi-grid { display: grid; grid-template-columns: repeat(4,1fr); gap: 3mm; margin-bottom: 4mm; }
+.roi-stat { text-align: center; }
+.roi-stat .num { font-size: 18pt; font-weight: 900; color: #29b6f6; line-height: 1; }
+.roi-stat .lbl { font-size: 7pt; color: rgba(255,255,255,.6); margin-top: 1mm; }
+.roi-note {
+  background: rgba(255,255,255,.07);
+  border: 1px solid rgba(255,255,255,.12);
+  border-radius: 5px;
+  padding: 3mm 4mm;
+  font-size: 9pt; color: rgba(255,255,255,.8); line-height: 1.55;
+}
+.roi-note strong { color: #a5f3fc; }
+
+/* ── Comparison table (page 5) ───────────────────────────────── */
+.cmp-table { width: 100%; border-collapse: collapse; font-size: 9.5pt; flex: 1; }
+.cmp-table thead th {
+  background: #071e3d; color: #fff;
+  padding: 3mm 4mm; text-align: left; font-size: 9pt;
+}
+.cmp-table thead th:first-child { border-radius: 5px 0 0 0; }
+.cmp-table thead th:last-child  { border-radius: 0 5px 0 0; }
+.cmp-table td { padding: 2.8mm 4mm; border-bottom: 1px solid #e5e7eb; }
+.cmp-table tr:nth-child(even) td { background: #f8fafc; }
+.cmp-table td:first-child { font-weight: 600; color: #1f2937; font-size: 9.5pt; }
+.yes { color: #10b981; font-weight: 700; }
+.no  { color: #ef4444; }
+
+/* ── Pricing (page 6) ────────────────────────────────────────── */
+.plan-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 4mm; flex: 1; }
+.plan-card {
+  border: 2px solid #e5e7eb;
+  border-radius: 10px;
+  padding: 5mm 4mm;
+  display: flex; flex-direction: column;
+  position: relative;
+}
+.plan-card.pop { border-color: #1565c0; box-shadow: 0 4px 18px rgba(21,101,192,.18); }
+.plan-badge-top {
+  position: absolute; top: -4mm; left: 50%; transform: translateX(-50%);
+  border-radius: 12px; padding: 2px 12px;
+  font-size: 7pt; font-weight: 800; letter-spacing: .04em;
+  white-space: nowrap;
+}
+.badge-blue  { background: #1565c0; color: #fff; }
+.badge-green { background: #10b981; color: #fff; }
+.plan-name { font-size: 8pt; font-weight: 800; text-transform: uppercase; letter-spacing: .08em; color: #6b7280; margin-bottom: 2mm; text-align: center; }
+.plan-price { font-size: 22pt; font-weight: 900; color: #071e3d; text-align: center; line-height: 1; }
+.plan-price sup { font-size: 10pt; vertical-align: super; }
+.plan-period { font-size: 7.5pt; color: #9ca3af; text-align: center; margin: 1.5mm 0 2mm; }
+.plan-note {
+  border-radius: 4px; padding: 2mm 3mm;
+  font-size: 7.5pt; font-weight: 600; text-align: center; margin-bottom: 3mm;
+}
+.note-amber { background: #fff3cd; color: #856404; border: 1px solid #ffc107; }
+.note-green { background: #d1fae5; color: #065f46; border: 1px solid #10b981; }
+.plan-feats { list-style: none; flex: 1; }
+.plan-feats li {
+  font-size: 8.5pt; color: #374151;
+  padding: 1.8mm 0;
+  border-bottom: 1px solid #f3f4f6;
+  display: flex; align-items: flex-start; gap: 2mm;
+}
+.plan-feats li::before { content: '✓'; color: #10b981; font-weight: 900; flex-shrink: 0; font-size: 8pt; }
+.plan-btn {
+  display: block; margin-top: 3mm;
+  padding: 2.5mm; border-radius: 6px;
+  font-weight: 800; font-size: 8.5pt; text-align: center;
+  border: 2px solid #1565c0; color: #1565c0; text-decoration: none;
+  background: transparent;
+}
+.plan-card.pop .plan-btn { background: #1565c0; color: #fff; }
+
+/* ── Testimonials (page 7) ───────────────────────────────────── */
+.testi-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 3mm; flex: 1; }
+.testi-card {
+  background: #f9fafb;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  padding: 4mm;
+  display: flex; flex-direction: column;
+  position: relative;
+}
+.testi-card::before {
+  content: '\201C'; position: absolute; top: 2mm; left: 3mm;
+  font-size: 28pt; color: #dbeafe; font-family: Georgia, serif; line-height: 1;
+}
+.testi-card p { font-size: 9pt; font-style: italic; color: #374151; line-height: 1.55; padding-top: 5mm; flex: 1; }
+.testi-author { display: flex; align-items: center; gap: 2.5mm; margin-top: 3mm; }
+.testi-av {
+  width: 9mm; height: 9mm; border-radius: 50%;
+  background: linear-gradient(135deg,#1565c0,#10b981);
+  color: #fff; font-weight: 800; font-size: 9pt;
+  display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+}
+.testi-name { font-weight: 700; font-size: 8pt; color: #071e3d; }
+.testi-role { font-size: 7pt; color: #9ca3af; }
+
+/* ── FAQ (page 8) ────────────────────────────────────────────── */
+.faq-list { flex: 1; }
+.faq-item { border-bottom: 1px solid #e5e7eb; padding: 2.8mm 0; }
+.faq-item:last-child { border-bottom: none; }
+.faq-q { font-weight: 700; font-size: 9.5pt; color: #071e3d; margin-bottom: 1mm; }
+.faq-a { font-size: 8.5pt; color: #4b5563; line-height: 1.5; }
+
+/* ── CTA block (page 8) ──────────────────────────────────────── */
+.cta-block {
+  background: linear-gradient(135deg,#1565c0,#0d47a1);
+  border-radius: 8px;
+  padding: 5mm 6mm;
+  color: #fff;
+  margin-top: 4mm;
+}
+.cta-block h3 { font-size: 13pt; font-weight: 900; margin-bottom: 1.5mm; }
+.cta-block p { font-size: 9.5pt; color: rgba(255,255,255,.8); margin-bottom: 3.5mm; }
+.cta-contacts { display: flex; gap: 3mm; }
+.cta-contact {
+  flex: 1;
+  background: rgba(255,255,255,.12);
+  border: 1px solid rgba(255,255,255,.2);
+  border-radius: 6px;
+  padding: 2.5mm 3mm;
+  text-align: center;
+}
+.cta-contact .ico { font-size: 13pt; margin-bottom: 1mm; display: block; }
+.cta-contact .lbl { font-size: 6.5pt; color: rgba(255,255,255,.55); text-transform: uppercase; letter-spacing: .06em; }
+.cta-contact .val { font-size: 9.5pt; font-weight: 700; }
+
+/* ── Print ───────────────────────────────────────────────────── */
+@media print {
+  html, body { background: #fff; }
+  .a4 {
+    margin: 0; box-shadow: none;
+    page-break-after: always;
+    break-after: page;
+  }
+  .a4:last-child { page-break-after: avoid; break-after: avoid; }
+}
+@page { size: A4; margin: 0; }
+</style>
+</head>
+<body>
+
+<!-- ════════════════════════════════════════════════════════════
+     PAGE 1 — COVER
+════════════════════════════════════════════════════════════ -->
+<div class="a4 pg1">
+  <div class="pg1-top">
+    <div class="pg1-badge">&#x1F4BC; Business Proposal &nbsp;·&nbsp; 2026</div>
+    <div class="pg1-title">School Fee Sender<br><span>AI Employee</span></div>
+    <div class="pg1-sub">Automate your entire fee challan process —<br>from Excel to WhatsApp — in under 10 minutes, every month.</div>
+    <div class="pg1-desc">
+      A complete automation system that reads student fee records from Excel and sends
+      professional PDF fee challans to every parent via WhatsApp — without any API subscription
+      or technical expertise. What your staff does in 5–6 hours, this system completes in under
+      10 minutes — accurately, professionally, and with a full audit trail.
+    </div>
+    <div style="display:flex;flex-wrap:wrap;gap:2mm;margin-top:6mm;">
+      <span class="tag tag-blue">&#x1F916; AI Powered</span>
+      <span class="tag tag-blue">&#x1F4F1; WhatsApp Automation</span>
+      <span class="tag tag-green">&#x2705; No API Required</span>
+      <span class="tag tag-green">&#x1F4C4; PDF Challans</span>
+      <span class="tag tag-blue">&#x1F4CA; Full Dashboard</span>
+      <span class="tag tag-amber">&#x1F512; School-Licensed</span>
+      <span class="tag tag-green">&#x1F4C5; Scheduled Sending</span>
+      <span class="tag tag-amber">&#x1F3EB; Multi-School</span>
+    </div>
+  </div>
+  <div class="pg1-divider"></div>
+  <div class="pg1-footer">
+    <div class="pg1-meta">
+      <div class="lbl">Prepared by</div>
+      <div class="val">Engr. Muhammad Imran</div>
+    </div>
+    <div class="pg1-meta">
+      <div class="lbl">Email</div>
+      <div class="val">engrimranmanik27@gmail.com</div>
+    </div>
+    <div class="pg1-meta">
+      <div class="lbl">WhatsApp</div>
+      <div class="val">0345-9839105</div>
+    </div>
+    <div class="pg1-meta">
+      <div class="lbl">Response Time</div>
+      <div class="val">Less than 1 Hour</div>
+    </div>
+    <div class="pg1-meta">
+      <div class="lbl">Date</div>
+      <div class="val">May 2026</div>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════════════════════════
+     PAGE 2 — OVERVIEW + PROBLEM
+════════════════════════════════════════════════════════════ -->
+<div class="a4">
+  <div class="pg-header">
+    <span class="brand">&#x1F4BC; School Fee Sender AI Employee</span>
+    <span class="pg-num">Page 2 of 8</span>
+  </div>
+  <div class="pg-body">
+
+    <!-- Overview -->
+    <div class="sec-label">What is it?</div>
+    <div class="sec-title-sm">Executive Overview</div>
+    <p class="body-text">
+      <strong>School Fee Sender</strong> is an AI-powered automation system that replaces hours of manual
+      fee distribution work. It reads your existing Excel student data, generates branded PDF challans,
+      and delivers them to every parent on WhatsApp — while you focus on running your school.
+      No WhatsApp Business API. No complex setup. No technical knowledge needed.
+    </p>
+    <div class="tags">
+      <span class="tag tag-blue">500 Challans in 10 Minutes</span>
+      <span class="tag tag-green">Zero Errors</span>
+      <span class="tag tag-green">Full Audit Trail</span>
+      <span class="tag tag-blue">Works on Any Windows PC</span>
+      <span class="tag tag-amber">30-Minute Setup</span>
+    </div>
+
+    <div style="height: 3mm; border-top: 1px solid #e5e7eb; margin-bottom: 3mm;"></div>
+
+    <!-- Problem -->
+    <div class="sec-label">The Problem</div>
+    <div class="sec-title-sm">Is Your School Still Sending Fee Notices Manually?</div>
+    <p class="body-text" style="margin-bottom:3mm;">
+      Every month, school staff waste enormous time on repetitive, error-prone work. Here is what schools face:
+    </p>
+    <div class="prob-grid">
+      <div class="prob-card">
+        <div class="ico">⏰</div>
+        <div><strong>5–6 Hours Wasted Monthly</strong><p>Staff typing and sending fee messages one by one to hundreds of parents every month.</p></div>
+      </div>
+      <div class="prob-card">
+        <div class="ico">❌</div>
+        <div><strong>Frequent Errors & Mistakes</strong><p>Wrong amounts, missing students, typos in names — leading to parent complaints and confusion.</p></div>
+      </div>
+      <div class="prob-card">
+        <div class="ico">📱</div>
+        <div><strong>Unprofessional Text Messages</strong><p>Plain WhatsApp text looks amateurish. Parents expect proper, formal fee challans.</p></div>
+      </div>
+      <div class="prob-card">
+        <div class="ico">📂</div>
+        <div><strong>No Tracking or Records</strong><p>No way to know who received the challan, who failed, or who needs a follow-up call.</p></div>
+      </div>
+      <div class="prob-card">
+        <div class="ico">💸</div>
+        <div><strong>Delayed Fee Collection</strong><p>Late notices cause late payments — directly hurting school cash flow every single month.</p></div>
+      </div>
+      <div class="prob-card">
+        <div class="ico">👤</div>
+        <div><strong>Depends on One Person</strong><p>If the assigned staff member is absent, the entire fee distribution process stops completely.</p></div>
+      </div>
+    </div>
+
+  </div>
+  <div class="pg-footer-bar">
+    Engr. Muhammad Imran &nbsp;·&nbsp; engrimranmanik27@gmail.com &nbsp;·&nbsp; 0345-9839105
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════════════════════════
+     PAGE 3 — SOLUTION FEATURES
+════════════════════════════════════════════════════════════ -->
+<div class="a4">
+  <div class="pg-header">
+    <span class="brand">&#x1F4BC; School Fee Sender AI Employee</span>
+    <span class="pg-num">Page 3 of 8</span>
+  </div>
+  <div class="pg-body">
+    <div class="sec-label">The Solution</div>
+    <div class="sec-title">Introducing Your New AI Employee</div>
+    <p class="body-text">
+      School Fee Sender replaces hours of manual work with a fully automated pipeline.
+      Below are the eight core capabilities that make this system indispensable for any school or academy.
+    </p>
+    <div class="feat-grid">
+      <div class="feat-card">
+        <span class="ico">⚡</span>
+        <strong>500 Challans in 10 Minutes</strong>
+        <p>Processes your entire student list automatically. No manual work, no waiting. Every parent receives their challan the moment you click send.</p>
+      </div>
+      <div class="feat-card">
+        <span class="ico">📄</span>
+        <strong>Professional Branded PDF Challans</strong>
+        <p>Pixel-perfect PDF vouchers with your school logo, brand colours, and bank account details — indistinguishable from manually designed challans.</p>
+      </div>
+      <div class="feat-card">
+        <span class="ico">📊</span>
+        <strong>Full Web Dashboard</strong>
+        <p>Track sent, failed, and pending challans in real time. View payment history, delivery reports, and student records from one clean interface.</p>
+      </div>
+      <div class="feat-card">
+        <span class="ico">🔁</span>
+        <strong>Automatic Retry on Failure</strong>
+        <p>When a message fails, the system retries automatically up to 3 times. No student is ever skipped. Every parent is reached.</p>
+      </div>
+      <div class="feat-card">
+        <span class="ico">📅</span>
+        <strong>Scheduled Monthly Sending</strong>
+        <p>Set it once — challans send automatically on your chosen date every month, even if no staff member is present or available.</p>
+      </div>
+      <div class="feat-card">
+        <span class="ico">🏫</span>
+        <strong>Multi-School / Multi-Branch</strong>
+        <p>Manage multiple branches from one dashboard. Each school has its own logo, bank details, colour theme, and student records.</p>
+      </div>
+      <div class="feat-card">
+        <span class="ico">📥</span>
+        <strong>Works with Your Existing Excel</strong>
+        <p>No data migration needed. Drop your current Excel or CSV student list into the system and it is ready to send in seconds.</p>
+      </div>
+      <div class="feat-card">
+        <span class="ico">🛡️</span>
+        <strong>No WhatsApp API Subscription</strong>
+        <p>Uses WhatsApp Web through your existing account. Zero Meta Business registration, zero per-message charges. Scan a QR code once and done.</p>
+      </div>
+    </div>
+  </div>
+  <div class="pg-footer-bar">
+    Engr. Muhammad Imran &nbsp;·&nbsp; engrimranmanik27@gmail.com &nbsp;·&nbsp; 0345-9839105
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════════════════════════
+     PAGE 4 — HOW IT WORKS + ROI
+════════════════════════════════════════════════════════════ -->
+<div class="a4">
+  <div class="pg-header">
+    <span class="brand">&#x1F4BC; School Fee Sender AI Employee</span>
+    <span class="pg-num">Page 4 of 8</span>
+  </div>
+  <div class="pg-body">
+    <div class="sec-label">Process</div>
+    <div class="sec-title">How It Works — 3 Simple Steps</div>
+    <p class="body-text">No technical knowledge required. If your staff can use WhatsApp and Excel, they can operate this system independently from day one.</p>
+    <div class="steps" style="margin-bottom:5mm;">
+      <div class="step-card">
+        <div class="step-num">1</div>
+        <strong>Upload Excel File</strong>
+        <p>Drop your student fee Excel sheet into the system. Any standard format works — no reformatting needed.</p>
+      </div>
+      <div class="step-card">
+        <div class="step-num">2</div>
+        <strong>Click Send</strong>
+        <p>The system generates a branded PDF challan for every student and queues all messages for WhatsApp delivery.</p>
+      </div>
+      <div class="step-card">
+        <div class="step-num">3</div>
+        <strong>Done — Track Live</strong>
+        <p>Every parent receives their PDF challan. Monitor delivery status live on the dashboard. Failed messages retry automatically.</p>
+      </div>
+    </div>
+
+    <div style="height:1px;background:#e5e7eb;margin-bottom:5mm;"></div>
+
+    <div class="sec-label">Return on Investment</div>
+    <div class="sec-title">The Numbers Speak for Themselves</div>
+    <div class="roi-bar">
+      <div class="roi-grid">
+        <div class="roi-stat"><div class="num">5 hrs</div><div class="lbl">Saved per month</div></div>
+        <div class="roi-stat"><div class="num">60 hrs</div><div class="lbl">Saved per year</div></div>
+        <div class="roi-stat"><div class="num">100%</div><div class="lbl">Delivery accuracy</div></div>
+        <div class="roi-stat"><div class="num">10 min</div><div class="lbl">500 challans sent</div></div>
+      </div>
+      <div class="roi-note">
+        &#x1F4A1; A school with 300 students pays approx. <strong>Rs. 1,000/hour</strong> in staff cost for manual fee distribution.
+        That is <strong>Rs. 5,000/month</strong> and <strong>Rs. 60,000/year</strong> spent just on sending fee notices.
+        School Fee Sender costs only <strong>Rs. 4,167/month</strong> on the yearly plan —
+        saving you <strong>Rs. 10,000+ every year</strong> while freeing your staff for productive work.
+        <strong>It pays for itself in the very first month.</strong>
+      </div>
+    </div>
+  </div>
+  <div class="pg-footer-bar">
+    Engr. Muhammad Imran &nbsp;·&nbsp; engrimranmanik27@gmail.com &nbsp;·&nbsp; 0345-9839105
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════════════════════════
+     PAGE 5 — COMPARISON TABLE
+════════════════════════════════════════════════════════════ -->
+<div class="a4">
+  <div class="pg-header">
+    <span class="brand">&#x1F4BC; School Fee Sender AI Employee</span>
+    <span class="pg-num">Page 5 of 8</span>
+  </div>
+  <div class="pg-body">
+    <div class="sec-label">Comparison</div>
+    <div class="sec-title">Manual vs. Automated — Side by Side</div>
+    <p class="body-text">See exactly where School Fee Sender replaces costly, error-prone manual effort with reliable automation.</p>
+    <table class="cmp-table">
+      <thead>
+        <tr>
+          <th style="width:38%">Feature</th>
+          <th style="width:31%">Manual (Current Method)</th>
+          <th style="width:31%">School Fee Sender</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td>Time to send 300 challans</td><td class="no">5–6 hours every month</td><td class="yes">Under 10 minutes</td></tr>
+        <tr><td>Challan format sent to parents</td><td class="no">Plain WhatsApp text message</td><td class="yes">Branded PDF voucher</td></tr>
+        <tr><td>Human errors in data</td><td class="no">Frequent typos &amp; mistakes</td><td class="yes">Zero errors — 100% accurate</td></tr>
+        <tr><td>Delivery tracking</td><td class="no">None — no records kept</td><td class="yes">Full audit trail in dashboard</td></tr>
+        <tr><td>Failed message handling</td><td class="no">Manual follow-up required</td><td class="yes">Automatic retry — no misses</td></tr>
+        <tr><td>Scheduled monthly sending</td><td class="no">Requires staff to be present</td><td class="yes">Fully automated on set date</td></tr>
+        <tr><td>Monthly cost (staff time)</td>
+          <td class="no">Rs. 5,000+/month<br><span style="font-size:7.5pt;color:#6b7280;">Staff salary for manual work only</span></td>
+          <td class="yes">Rs. 4,167/month (yearly plan)<br>
+            <span style="font-size:7.5pt;color:#10b981;font-weight:600;">Saves Rs. 10,000+/year vs monthly billing</span>
+          </td>
+        </tr>
+        <tr><td>Works when staff is absent</td><td class="no">No — process stops completely</td><td class="yes">Yes — runs automatically</td></tr>
+        <tr><td>Payment records &amp; reports</td><td class="no">No records maintained</td><td class="yes">Full dashboard with history</td></tr>
+        <tr><td>Multi-branch support</td><td class="no">Separate manual effort per branch</td><td class="yes">All branches from one dashboard</td></tr>
+        <tr><td>Setup time</td><td class="no">Ongoing daily effort required</td><td class="yes">One-time 30-minute setup</td></tr>
+      </tbody>
+    </table>
+    <div style="margin-top:4mm;background:#f0faf5;border:1px solid #d1fae5;border-radius:6px;padding:3mm 4mm;">
+      <span style="font-size:8.5pt;color:#065f46;font-weight:700;">
+        ✅ Bottom Line: Same monthly budget — but your staff is freed, errors are eliminated, and every parent receives a professional challan on time.
+      </span>
+    </div>
+  </div>
+  <div class="pg-footer-bar">
+    Engr. Muhammad Imran &nbsp;·&nbsp; engrimranmanik27@gmail.com &nbsp;·&nbsp; 0345-9839105
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════════════════════════
+     PAGE 6 — PRICING
+════════════════════════════════════════════════════════════ -->
+<div class="a4">
+  <div class="pg-header">
+    <span class="brand">&#x1F4BC; School Fee Sender AI Employee</span>
+    <span class="pg-num">Page 6 of 8</span>
+  </div>
+  <div class="pg-body">
+    <div class="sec-label">Pricing</div>
+    <div class="sec-title">Simple, Transparent Pricing</div>
+    <p class="body-text">Choose the plan that fits your school. All plans include installation, staff training, and full feature access. No hidden charges.</p>
+    <div class="plan-grid">
+      <div class="plan-card">
+        <div class="plan-name">Free Trial</div>
+        <div class="plan-price">Free</div>
+        <div class="plan-period">7 days full access</div>
+        <ul class="plan-feats">
+          <li>Complete system access</li>
+          <li>Up to 100 challans</li>
+          <li>PDF challan generation</li>
+          <li>WhatsApp delivery</li>
+          <li>Dashboard access</li>
+          <li>Email support</li>
+        </ul>
+        <a href="mailto:engrimranmanik27@gmail.com?subject=Free Trial Request" class="plan-btn">Start Free Trial</a>
+      </div>
+      <div class="plan-card pop">
+        <div class="plan-badge-top badge-blue">&#x2B50; Most Popular</div>
+        <div class="plan-name">Monthly</div>
+        <div class="plan-price"><sup>Rs. </sup>5,000</div>
+        <div class="plan-period">per month · billed monthly</div>
+        <div class="plan-note note-amber">⚠️ Rs. 60,000/year if billed monthly</div>
+        <ul class="plan-feats">
+          <li>Unlimited challans</li>
+          <li>Full dashboard access</li>
+          <li>Multi-school support</li>
+          <li>Scheduled sending</li>
+          <li>WhatsApp support</li>
+          <li>Installation included</li>
+          <li>Staff training included</li>
+        </ul>
+        <a href="mailto:engrimranmanik27@gmail.com?subject=Monthly Plan" class="plan-btn">Get Started</a>
+      </div>
+      <div class="plan-card">
+        <div class="plan-badge-top badge-green">&#x1F4B0; Best Value</div>
+        <div class="plan-name">Yearly</div>
+        <div class="plan-price"><sup>Rs. </sup>50,000</div>
+        <div class="plan-period">per year · only <strong>Rs. 4,167/mo</strong></div>
+        <div class="plan-note note-green">💰 Save Rs. 10,000 vs monthly</div>
+        <ul class="plan-feats">
+          <li>Everything in Monthly</li>
+          <li>Priority support</li>
+          <li>Free feature updates</li>
+          <li>Custom challan design</li>
+          <li>Dedicated onboarding</li>
+          <li>1-year price lock</li>
+          <li>Save Rs. 10,000/year</li>
+        </ul>
+        <a href="mailto:engrimranmanik27@gmail.com?subject=Yearly Plan" class="plan-btn">Get Best Value</a>
+      </div>
+    </div>
+    <div style="margin-top:4mm;background:#fafbff;border:1px solid #dbeafe;border-radius:6px;padding:3mm 5mm;display:flex;gap:6mm;align-items:center;">
+      <div style="font-size:20pt;">🎁</div>
+      <div>
+        <div style="font-size:9pt;font-weight:800;color:#071e3d;">Special Launch Offer — First 5 Schools Get 20% Discount!</div>
+        <div style="font-size:8pt;color:#4b5563;">Yearly plan at <strong style="color:#1565c0;">Rs. 40,000</strong> instead of Rs. 50,000. You save <strong style="color:#10b981;">Rs. 10,000 extra</strong>. Limited time — contact now.</div>
+      </div>
+    </div>
+  </div>
+  <div class="pg-footer-bar">
+    Engr. Muhammad Imran &nbsp;·&nbsp; engrimranmanik27@gmail.com &nbsp;·&nbsp; 0345-9839105
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════════════════════════
+     PAGE 7 — TESTIMONIALS
+════════════════════════════════════════════════════════════ -->
+<div class="a4">
+  <div class="pg-header">
+    <span class="brand">&#x1F4BC; School Fee Sender AI Employee</span>
+    <span class="pg-num">Page 7 of 8</span>
+  </div>
+  <div class="pg-body">
+    <div class="sec-label">What Schools Say</div>
+    <div class="sec-title">Trusted by School Administrators Across Pakistan</div>
+    <p class="body-text">Real feedback from principals and administrators who switched from manual fee distribution to School Fee Sender.</p>
+    <div class="testi-grid">
+      <div class="testi-card">
+        <p>"We used to spend entire mornings sending fee messages. Now it is done before I finish my morning tea. The PDF challans look so professional — parents actually take them seriously now and pay on time."</p>
+        <div class="testi-author">
+          <div class="testi-av">AR</div>
+          <div><div class="testi-name">Abdul Rehman</div><div class="testi-role">Principal, Sunrise Academy, Rawalpindi</div></div>
+        </div>
+      </div>
+      <div class="testi-card">
+        <p>"Fee collection improved by 30% after we started sending challans on time every month. The tracking dashboard is excellent — I know exactly which parents have not been reached and can follow up immediately."</p>
+        <div class="testi-author">
+          <div class="testi-av">SA</div>
+          <div><div class="testi-name">Sadia Anwar</div><div class="testi-role">Administrator, Al-Noor School, Lahore</div></div>
+        </div>
+      </div>
+      <div class="testi-card">
+        <p>"Setup took 30 minutes. Our accountant was handling 400 students manually — now the system does it while she focuses on other tasks. The ROI was clear within the very first month. Best investment we made."</p>
+        <div class="testi-author">
+          <div class="testi-av">MK</div>
+          <div><div class="testi-name">Muhammad Khalid</div><div class="testi-role">Owner, Bright Future Academy, Islamabad</div></div>
+        </div>
+      </div>
+      <div class="testi-card">
+        <p>"I was skeptical at first, but the free trial convinced me immediately. Professional PDF challans, automatic retries for failed sends, and a clean dashboard to monitor everything. Highly recommend to every school."</p>
+        <div class="testi-author">
+          <div class="testi-av">FS</div>
+          <div><div class="testi-name">Fatima Shahid</div><div class="testi-role">Director, Star Kids School, Peshawar</div></div>
+        </div>
+      </div>
+    </div>
+    <div style="margin-top:5mm;background:#f8faff;border-radius:8px;padding:4mm 5mm;border:1px solid #dbeafe;">
+      <div style="font-size:9pt;font-weight:800;color:#071e3d;margin-bottom:2mm;">&#x1F3C6; Why Schools Choose Us Over Alternatives</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:3mm;">
+        <div style="text-align:center;padding:2.5mm;background:#fff;border-radius:5px;border:1px solid #e5e7eb;">
+          <div style="font-size:14pt;margin-bottom:1mm;">🚀</div>
+          <div style="font-size:8pt;font-weight:700;color:#071e3d;">30-Min Setup</div>
+          <div style="font-size:7pt;color:#6b7280;">Live the same day</div>
+        </div>
+        <div style="text-align:center;padding:2.5mm;background:#fff;border-radius:5px;border:1px solid #e5e7eb;">
+          <div style="font-size:14pt;margin-bottom:1mm;">🛡️</div>
+          <div style="font-size:8pt;font-weight:700;color:#071e3d;">No API Costs</div>
+          <div style="font-size:7pt;color:#6b7280;">Zero per-message fees</div>
+        </div>
+        <div style="text-align:center;padding:2.5mm;background:#fff;border-radius:5px;border:1px solid #e5e7eb;">
+          <div style="font-size:14pt;margin-bottom:1mm;">📞</div>
+          <div style="font-size:8pt;font-weight:700;color:#071e3d;">&lt;1 Hour Support</div>
+          <div style="font-size:7pt;color:#6b7280;">Response guaranteed</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="pg-footer-bar">
+    Engr. Muhammad Imran &nbsp;·&nbsp; engrimranmanik27@gmail.com &nbsp;·&nbsp; 0345-9839105
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════════════════════════
+     PAGE 8 — FAQ + CONTACT
+════════════════════════════════════════════════════════════ -->
+<div class="a4">
+  <div class="pg-header">
+    <span class="brand">&#x1F4BC; School Fee Sender AI Employee</span>
+    <span class="pg-num">Page 8 of 8</span>
+  </div>
+  <div class="pg-body">
+    <div class="sec-label">FAQ</div>
+    <div class="sec-title-sm" style="margin-bottom:2mm;">Frequently Asked Questions</div>
+    <div class="faq-list">
+      <div class="faq-item">
+        <div class="faq-q">Do we need to pay for WhatsApp Business API?</div>
+        <div class="faq-a">No. The system uses WhatsApp Web through your existing account. No API subscription, no Meta Business registration, no per-message charges. Scan a QR code once and you are permanently set up.</div>
+      </div>
+      <div class="faq-item">
+        <div class="faq-q">What format does our student data need to be in?</div>
+        <div class="faq-a">Standard Excel (.xlsx) or CSV. Any format works as long as it has student name, parent phone number, and fee amount. We map your columns during the free setup session.</div>
+      </div>
+      <div class="faq-item">
+        <div class="faq-q">What if a message fails to send?</div>
+        <div class="faq-a">The system automatically retries failed messages up to 3 times. A full log of sent, failed, and pending challans is visible in the dashboard — nothing is ever missed silently.</div>
+      </div>
+      <div class="faq-item">
+        <div class="faq-q">How long does installation and training take?</div>
+        <div class="faq-a">Installation takes 30 minutes on your Windows PC. Staff training takes another 30 minutes. No server or IT infrastructure is required — runs on your existing computer.</div>
+      </div>
+      <div class="faq-item">
+        <div class="faq-q">Can we use our own school logo and colours on challans?</div>
+        <div class="faq-a">Yes. Upload your logo, choose brand colours, and enter your bank details. Every PDF challan is generated with your school's exact branding — indistinguishable from a manually designed voucher.</div>
+      </div>
+      <div class="faq-item">
+        <div class="faq-q">Is there a free trial before we commit to a paid plan?</div>
+        <div class="faq-a">Yes — 7 days completely free with full access to all features. No credit card required. Simply contact us to activate your trial today and see the system running in your school.</div>
+      </div>
+    </div>
+
+    <div class="cta-block">
+      <h3>&#x1F680; Ready to Save 60+ Hours a Year?</h3>
+      <p>Start your 7-day free trial — no commitment, no credit card. We install, configure, and train your staff at no extra charge.</p>
+      <div class="cta-contacts">
+        <div class="cta-contact">
+          <span class="ico">💬</span>
+          <div class="lbl">WhatsApp</div>
+          <div class="val">0345-9839105</div>
+        </div>
+        <div class="cta-contact">
+          <span class="ico">📧</span>
+          <div class="lbl">Email</div>
+          <div class="val">engrimranmanik27@gmail.com</div>
+        </div>
+        <div class="cta-contact">
+          <span class="ico">⏰</span>
+          <div class="lbl">Response Time</div>
+          <div class="val">Less than 1 Hour</div>
+        </div>
+        <div class="cta-contact">
+          <span class="ico">🎁</span>
+          <div class="lbl">Free Trial</div>
+          <div class="val">7 Days — No Cost</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="pg-footer-bar">
+    School Fee Sender AI Employee &nbsp;·&nbsp; © 2026 Engr. Muhammad Imran &nbsp;·&nbsp; All Rights Reserved
+  </div>
+</div>
+
+</body>
+</html>

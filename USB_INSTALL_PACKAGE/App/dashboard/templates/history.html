@@ -1,0 +1,114 @@
+{% extends 'base.html' %}
+{% block title %}History{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <h4 class="page-title mb-0"><i class="bi bi-clock-history me-2"></i>Sent Challans History</h4>
+  <div class="d-flex gap-2 align-items-center">
+    <input type="text" id="search" class="form-control form-control-sm" style="width:180px" placeholder="Search…">
+    {% if messages %}
+    <button type="button" class="btn btn-outline-danger btn-sm"
+            onclick="if(confirm('Clear ALL {{ messages|length }} history records?')) document.getElementById('deleteAllForm').submit()">
+      <i class="bi bi-trash3 me-1"></i>Clear All
+    </button>
+    {% endif %}
+  </div>
+</div>
+
+<form method="POST" action="{{ url_for('history_delete_selected') }}" id="bulkForm">
+<div class="card">
+  <div class="card-header bg-white d-flex align-items-center gap-3">
+    <span class="text-muted small">{{ messages|length }} record(s)</span>
+    <div id="bulkBar" class="d-none d-flex align-items-center gap-2">
+      <span id="selCount" class="text-muted small"></span>
+      <button type="submit" class="btn btn-danger btn-sm"
+              onclick="return confirm('Delete selected records?')">
+        <i class="bi bi-trash me-1"></i>Delete Selected
+      </button>
+    </div>
+  </div>
+  <div class="card-body p-0">
+    <table class="table table-hover mb-0" id="histTable">
+      <thead>
+        <tr>
+          <th style="width:40px"><input type="checkbox" class="form-check-input" id="selectAll"></th>
+          <th>Challan ID</th><th>Student</th><th>Class</th><th>Phone</th>
+          <th>Amount</th><th>Status</th><th>Sent At</th><th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+      {% for m in messages %}
+      <tr>
+        <td><input type="checkbox" name="selected_ids" value="{{ m.challan_id }}" class="form-check-input row-check"></td>
+        <td><code style="font-size:.78rem">{{ m.challan_id }}</code></td>
+        <td><strong>{{ m.name }}</strong></td>
+        <td>{{ m.class_name }}</td>
+        <td>{{ m.phone }}</td>
+        <td>{{ '{:,.0f}'.format(m.total_amount or 0) }}</td>
+        <td>
+          {% if m.status == 'sent' %}<span class="badge bg-success">Sent</span>
+          {% elif m.status == 'failed' %}<span class="badge bg-danger">Failed</span>
+          {% else %}<span class="badge bg-warning text-dark">{{ m.status }}</span>{% endif %}
+        </td>
+        <td>{{ m.sent_at[:16] if m.sent_at else '—' }}</td>
+        <td>
+          <div class="d-flex gap-1">
+            <a href="{{ url_for('download_challan', challan_id=m.challan_id) }}"
+               class="btn btn-sm btn-outline-primary" title="Download PDF">
+              <i class="bi bi-download"></i>
+            </a>
+            {% if m.status == 'failed' %}
+            <form method="POST" action="{{ url_for('resend_challan', challan_id=m.challan_id) }}" class="d-inline">
+              <button class="btn btn-sm btn-outline-warning" title="Retry">
+                <i class="bi bi-arrow-clockwise"></i>
+              </button>
+            </form>
+            {% endif %}
+            <form method="POST" action="{{ url_for('delete_challan', challan_id=m.challan_id) }}"
+                  class="d-inline" onsubmit="return confirm('Delete this record?')">
+              <button class="btn btn-sm btn-outline-danger" title="Delete">
+                <i class="bi bi-trash"></i>
+              </button>
+            </form>
+            {% if m.error %}
+            <span class="text-danger align-self-center ms-1" title="{{ m.error }}">
+              <i class="bi bi-exclamation-circle"></i>
+            </span>
+            {% endif %}
+          </div>
+        </td>
+      </tr>
+      {% else %}
+      <tr><td colspan="9" class="text-center text-muted py-4">No challans sent yet.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+</form>
+
+<form method="POST" action="{{ url_for('history_delete_all') }}" id="deleteAllForm"></form>
+
+{% endblock %}
+{% block scripts %}
+<script>
+document.getElementById('search').addEventListener('input', function(){
+  const q = this.value.toLowerCase();
+  document.querySelectorAll('#histTable tbody tr').forEach(r => {
+    r.style.display = r.textContent.toLowerCase().includes(q) ? '' : 'none';
+  });
+});
+
+document.getElementById('selectAll')?.addEventListener('change', function(){
+  document.querySelectorAll('.row-check').forEach(cb => cb.checked = this.checked);
+  updateBulkBar();
+});
+document.querySelectorAll('.row-check').forEach(cb => cb.addEventListener('change', updateBulkBar));
+
+function updateBulkBar() {
+  const n = document.querySelectorAll('.row-check:checked').length;
+  document.getElementById('selCount').textContent = `${n} selected`;
+  document.getElementById('bulkBar').classList.toggle('d-none', n === 0);
+  document.getElementById('bulkBar').classList.toggle('d-flex', n > 0);
+}
+</script>
+{% endblock %}

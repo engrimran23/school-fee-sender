@@ -1,0 +1,48 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+*.egg-info/
+dist/
+build/
+.eggs/
+
+# Environment
+.env
+.env.local
+*.env
+
+# Database (local only — Railway uses PostgreSQL)
+*.db
+*.sqlite
+*.sqlite3
+
+# Logs
+data/logs/
+*.log
+
+# Temp / generated files
+data/input/.tmp/
+data/output/
+USB_INSTALL_PACKAGE/App/data/logs/
+USB_INSTALL_PACKAGE/App/data/output/
+
+# WhatsApp session (local Chrome session — never commit)
+whatsapp_session/
+
+# License (each client gets their own)
+license.lic
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# IDE
+.vscode/
+.idea/
+*.swp
+
+# Sample data (optional — comment out if you want to keep)
+# USB_INSTALL_PACKAGE/Sample_Data/

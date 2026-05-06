@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>School Fee Sender — Complete Installation Guide</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+html{font-size:14px;}
+body{font-family:'Segoe UI',Arial,sans-serif;background:#f0f4f8;color:#1a1a2e;line-height:1.65;}
+
+.page{width:210mm;margin:6mm auto;background:#fff;box-shadow:0 4px 20px rgba(0,0,0,.15);}
+
+/* Cover */
+.cover{background:linear-gradient(145deg,#071e3d 0%,#0d3b7a 50%,#1565c0 100%);color:#fff;padding:55px 52px 45px;min-height:297mm;display:flex;flex-direction:column;}
+.cover-top{flex:1;}
+.cover-badge{display:inline-block;border:1.5px solid rgba(255,255,255,.3);border-radius:20px;padding:4px 16px;font-size:8pt;letter-spacing:.1em;text-transform:uppercase;color:#90caf9;margin-bottom:32px;}
+.cover h1{font-size:32pt;font-weight:900;line-height:1.1;margin-bottom:6px;}
+.cover h1 span{color:#29b6f6;}
+.cover .tagline{font-size:13pt;color:#00e5ff;font-weight:700;margin-bottom:24px;text-shadow:0 0 20px rgba(0,229,255,.4);}
+.cover .desc{font-size:10pt;color:rgba(255,255,255,.75);max-width:150mm;line-height:1.6;margin-bottom:32px;}
+.cover-toc{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.15);border-radius:10px;padding:20px 24px;margin-bottom:32px;}
+.cover-toc h3{font-size:10pt;color:#90caf9;margin-bottom:12px;letter-spacing:.06em;text-transform:uppercase;}
+.cover-toc ol{padding-left:18px;}
+.cover-toc li{font-size:9.5pt;color:rgba(255,255,255,.8);padding:3px 0;line-height:1.5;}
+.cover-toc li strong{color:#fff;}
+.cover-divider{height:4px;background:linear-gradient(90deg,#29b6f6,#00e5ff,#66bb6a);margin:0 0 20px;}
+.cover-footer{display:flex;gap:0;}
+.cover-meta{flex:1;border-right:1px solid rgba(255,255,255,.12);padding:0 20px;}
+.cover-meta:first-child{padding-left:0;}
+.cover-meta:last-child{border-right:none;}
+.cover-meta .lbl{font-size:7.5pt;text-transform:uppercase;letter-spacing:.08em;color:rgba(255,255,255,.45);margin-bottom:3px;}
+.cover-meta .val{font-size:9.5pt;font-weight:700;}
+
+/* Content pages */
+.pg{min-height:297mm;padding:0;display:flex;flex-direction:column;}
+.pg-head{height:12mm;background:linear-gradient(90deg,#071e3d,#1565c0);display:flex;align-items:center;padding:0 14mm;flex-shrink:0;}
+.pg-head .brand{color:#fff;font-size:9pt;font-weight:700;}
+.pg-head .pgnum{margin-left:auto;color:rgba(255,255,255,.5);font-size:8pt;}
+.pg-body{flex:1;padding:10mm 14mm 8mm;}
+.pg-foot{height:8mm;background:#f0f4f8;border-top:1px solid #dde3ec;display:flex;align-items:center;padding:0 14mm;font-size:7.5pt;color:#9ca3af;flex-shrink:0;}
+
+/* Typography */
+.sec-label{font-size:7.5pt;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#1565c0;margin-bottom:2mm;}
+.sec-title{font-size:18pt;font-weight:900;color:#071e3d;margin-bottom:4mm;}
+.sec-title-sm{font-size:13pt;font-weight:900;color:#071e3d;margin-bottom:3mm;}
+.body{font-size:9.5pt;color:#374151;line-height:1.65;margin-bottom:3mm;}
+
+/* Step cards */
+.step-box{margin-bottom:5mm;}
+.step-header{display:flex;align-items:center;gap:3.5mm;margin-bottom:2.5mm;}
+.step-num{width:9mm;height:9mm;border-radius:50%;background:linear-gradient(135deg,#1565c0,#0d47a1);color:#fff;font-size:11pt;font-weight:900;display:flex;align-items:center;justify-content:center;flex-shrink:0;box-shadow:0 3px 10px rgba(21,101,192,.35);}
+.step-title{font-size:12pt;font-weight:800;color:#071e3d;}
+.step-body{background:#f8faff;border:1px solid #dbeafe;border-left:4px solid #1565c0;border-radius:0 8px 8px 0;padding:4mm 5mm;margin-left:12.5mm;}
+.step-body p{font-size:9pt;color:#374151;line-height:1.6;margin-bottom:2mm;}
+.step-body p:last-child{margin-bottom:0;}
+.step-body .cmd{display:block;background:#1e293b;color:#7dd3fc;font-family:Consolas,monospace;font-size:9pt;padding:2.5mm 4mm;border-radius:5px;margin:2mm 0;letter-spacing:.02em;}
+.step-body .tip{background:#fffbeb;border:1px solid #fcd34d;border-radius:5px;padding:2.5mm 4mm;font-size:8.5pt;color:#92400e;margin-top:2mm;}
+.step-body .tip::before{content:"💡 Tip: ";font-weight:700;}
+.step-body .warn{background:#fff1f2;border:1px solid #fca5a5;border-radius:5px;padding:2.5mm 4mm;font-size:8.5pt;color:#991b1b;margin-top:2mm;}
+.step-body .warn::before{content:"⚠️  Important: ";font-weight:700;}
+.step-body .success{background:#f0fdf4;border:1px solid #86efac;border-radius:5px;padding:2.5mm 4mm;font-size:8.5pt;color:#166534;margin-top:2mm;}
+.step-body .success::before{content:"✅ Expected result: ";font-weight:700;}
+.step-body ol,.step-body ul{padding-left:5mm;margin:2mm 0;}
+.step-body li{font-size:9pt;color:#374151;padding:1.5mm 0;line-height:1.5;}
+
+/* Checklist */
+.checklist{list-style:none;margin-bottom:4mm;}
+.checklist li{font-size:9pt;color:#374151;padding:2mm 0;border-bottom:1px solid #f3f4f6;display:flex;align-items:flex-start;gap:2.5mm;}
+.checklist li::before{content:"☐";font-size:11pt;color:#1565c0;flex-shrink:0;line-height:1.2;}
+
+/* Info boxes */
+.info-box{border-radius:8px;padding:4mm 5mm;margin-bottom:4mm;}
+.info-blue{background:#eff6ff;border:1px solid #bfdbfe;}
+.info-green{background:#f0fdf4;border:1px solid #86efac;}
+.info-amber{background:#fffbeb;border:1px solid #fcd34d;}
+.info-red{background:#fff1f2;border:1px solid #fca5a5;}
+.info-box h4{font-size:9.5pt;font-weight:800;margin-bottom:2mm;}
+.info-blue h4{color:#1e40af;}
+.info-green h4{color:#166534;}
+.info-amber h4{color:#92400e;}
+.info-red h4{color:#991b1b;}
+.info-box p{font-size:8.5pt;line-height:1.55;margin:0;}
+.info-blue p{color:#1e40af;}
+.info-green p{color:#166534;}
+.info-amber p{color:#92400e;}
+.info-red p{color:#991b1b;}
+
+/* Requirement grid */
+.req-grid{display:grid;grid-template-columns:1fr 1fr;gap:3mm;margin-bottom:4mm;}
+.req-card{background:#f8faff;border:1px solid #dbeafe;border-radius:7px;padding:3.5mm 4mm;}
+.req-card .req-icon{font-size:16pt;margin-bottom:2mm;}
+.req-card strong{display:block;font-size:9pt;color:#071e3d;margin-bottom:1mm;}
+.req-card p{font-size:8pt;color:#4b5563;margin:0;}
+
+/* Folder tree */
+.folder-tree{background:#1e293b;border-radius:8px;padding:4mm 5mm;font-family:Consolas,monospace;font-size:8.5pt;color:#e2e8f0;line-height:1.8;margin-bottom:4mm;}
+.folder-tree .folder{color:#7dd3fc;}
+.folder-tree .file{color:#a7f3d0;}
+.folder-tree .bat{color:#fcd34d;}
+.folder-tree .comment{color:#64748b;}
+
+/* Contact footer box */
+.contact-box{background:linear-gradient(135deg,#1565c0,#0d47a1);color:#fff;border-radius:10px;padding:5mm 6mm;display:flex;gap:5mm;align-items:center;}
+.contact-box .icon{font-size:22pt;flex-shrink:0;}
+.contact-box h4{font-size:11pt;font-weight:800;margin-bottom:2mm;}
+.contact-box p{font-size:8.5pt;color:rgba(255,255,255,.8);margin:0;}
+.contact-box .contacts{display:flex;gap:5mm;margin-top:3mm;flex-wrap:wrap;}
+.contact-box .c{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.2);border-radius:6px;padding:2mm 4mm;font-size:8.5pt;}
+.contact-box .c .lbl{font-size:7pt;color:rgba(255,255,255,.55);text-transform:uppercase;}
+.contact-box .c .val{font-weight:700;}
+
+/* Troubleshoot table */
+.trouble{width:100%;border-collapse:collapse;font-size:8.5pt;margin-bottom:4mm;}
+.trouble th{background:#071e3d;color:#fff;padding:2.5mm 4mm;text-align:left;font-size:9pt;}
+.trouble th:first-child{border-radius:5px 0 0 0;}
+.trouble th:last-child{border-radius:0 5px 0 0;}
+.trouble td{padding:2.5mm 4mm;border-bottom:1px solid #e5e7eb;vertical-align:top;}
+.trouble tr:nth-child(even) td{background:#f8fafc;}
+.trouble td:first-child{font-weight:700;color:#991b1b;width:35%;}
+
+@media print{
+  body{background:#fff;}
+  .page{box-shadow:none;max-width:100%;}
+  .pg{page-break-after:always;}
+  .pg:last-child{page-break-after:avoid;}
+  .cover{page-break-after:always;}
+}
+@page{size:A4;margin:0;}
+</style>
+</head>
+<body>
+
+<!-- ═══════════════════════════════════════════════════════════
+     COVER PAGE
+═══════════════════════════════════════════════════════════ -->
+<div class="page cover">
+  <div class="cover-top">
+    <div class="cover-badge">📦 USB Installation Package</div>
+    <h1>School Fee Sender<br><span>AI Employee</span></h1>
+    <div class="tagline">Complete Step-by-Step Installation Guide</div>
+    <div class="desc">
+      This guide walks you through the complete installation of School Fee Sender
+      on a new Windows computer — from installing Python to sending your first batch
+      of fee challans. Follow each step carefully and you will be live in under 30 minutes.
+    </div>
+    <div class="cover-toc">
+      <h3>📋 Contents</h3>
+      <ol>
+        <li><strong>Requirements Checklist</strong> — What you need before starting</li>
+        <li><strong>Install Python</strong> — One-time setup on Windows</li>
+        <li><strong>Install the Application</strong> — Run INSTALL.bat</li>
+        <li><strong>Activate License</strong> — Place license.lic and run setup</li>
+        <li><strong>Configure School Details</strong> — Name, bank, logo</li>
+        <li><strong>WhatsApp Login</strong> — Scan QR code once</li>
+        <li><strong>Prepare Excel File</strong> — Student fee data format</li>
+        <li><strong>Send First Challans</strong> — Live test run</li>
+        <li><strong>Daily Operations</strong> — Monthly workflow</li>
+        <li><strong>Troubleshooting</strong> — Common issues &amp; fixes</li>
+      </ol>
+    </div>
+  </div>
+  <div class="cover-divider"></div>
+  <div class="cover-footer">
+    <div class="cover-meta"><div class="lbl">Developed by</div><div class="val">Engr. Muhammad Imran</div></div>
+    <div class="cover-meta"><div class="lbl">WhatsApp</div><div class="val">0345-9839105</div></div>
+    <div class="cover-meta"><div class="lbl">Email</div><div class="val">engrimranmanik27@gmail.com</div></div>
+    <div class="cover-meta"><div class="lbl">Support</div><div class="val">Less than 1 Hour</div></div>
+    <div class="cover-meta"><div class="lbl">Version</div><div class="val">2026 Edition</div></div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════
+     PAGE 2 — REQUIREMENTS + FOLDER STRUCTURE
+═══════════════════════════════════════════════════════════ -->
+<div class="page pg">
+  <div class="pg-head"><span class="brand">📦 School Fee Sender — Installation Guide</span><span class="pgnum">Page 2 of 6</span></div>
+  <div class="pg-body">
+
+    <div class="sec-label">Before You Start</div>
+    <div class="sec-title">Requirements Checklist</div>
+    <p class="body">Check every item below before starting installation. Missing any item will cause errors.</p>
+
+    <div class="req-grid">
+      <div class="req-card"><div class="req-icon">💻</div><strong>Windows PC or Laptop</strong><p>Windows 10 or Windows 11. 64-bit required. At least 4 GB RAM recommended.</p></div>
+      <div class="req-card"><div class="req-icon">🌐</div><strong>Internet Connection</strong><p>Needed during installation to download Python packages. After setup, works offline.</p></div>
+      <div class="req-card"><div class="req-icon">🐍</div><strong>Python 3.9 or Higher</strong><p>Free download from python.org. Step-by-step on next page. MUST add to PATH.</p></div>
+      <div class="req-card"><div class="req-icon">🌍</div><strong>Google Chrome Browser</strong><p>Must be installed. Used to open WhatsApp Web automatically. Download from google.com/chrome.</p></div>
+      <div class="req-card"><div class="req-icon">📱</div><strong>WhatsApp on Your Phone</strong><p>School's WhatsApp number active on a smartphone. Used to scan QR code once.</p></div>
+      <div class="req-card"><div class="req-icon">🔑</div><strong>license.lic File</strong><p>Provided by Engr. Muhammad Imran after payment. Place in the App folder before setup.</p></div>
+      <div class="req-card"><div class="req-icon">📊</div><strong>Student Excel File</strong><p>Excel or CSV with student names, parent WhatsApp numbers, and fee amounts. Template provided.</p></div>
+      <div class="req-card"><div class="req-icon">🖼️</div><strong>School Logo (Optional)</strong><p>PNG format with transparent background. Will appear on all PDF challans.</p></div>
+    </div>
+
+    <div class="sec-label">Package Contents</div>
+    <div class="sec-title-sm">What's in This USB</div>
+    <div class="folder-tree">
+<span class="comment">📦 USB_INSTALL_PACKAGE/</span>
+├── <span class="bat">INSTALLATION_GUIDE.html</span>    <span class="comment">← This guide (open in browser)</span>
+├── <span class="bat">QUICK_REFERENCE_CARD.html</span>  <span class="comment">← Print and laminate for daily use</span>
+├── <span class="folder">App/</span>                       <span class="comment">← Main application folder</span>
+│   ├── <span class="bat">INSTALL.bat</span>            <span class="comment">← Run this FIRST</span>
+│   ├── <span class="bat">SETUP_LICENSE.bat</span>      <span class="comment">← Run SECOND after placing license.lic</span>
+│   ├── <span class="bat">START_DASHBOARD.bat</span>    <span class="comment">← Daily use — opens the dashboard</span>
+│   ├── <span class="bat">SEND_CHALLANS.bat</span>      <span class="comment">← Send fee challans</span>
+│   ├── <span class="bat">RETRY_FAILED.bat</span>       <span class="comment">← Retry failed messages</span>
+│   ├── <span class="file">main.py</span>                <span class="comment">← Core application</span>
+│   ├── <span class="file">requirements.txt</span>       <span class="comment">← Package list</span>
+│   └── <span class="folder">dashboard/ core/ config/</span> <span class="comment">← Application modules</span>
+├── <span class="folder">Sample_Data/</span>
+│   └── <span class="file">FEE_TEMPLATE.xlsx</span>      <span class="comment">← Excel template for student fees</span>
+└── <span class="folder">Documents/</span>
+    └── <span class="file">PROPOSAL.pdf</span>           <span class="comment">← Product overview</span>
+    </div>
+
+    <div class="info-box info-amber">
+      <h4>📌 Where to Install the App Folder</h4>
+      <p>Copy the <strong>App</strong> folder to <strong>C:\SchoolFeeSender\</strong> on the school's computer.
+      Avoid paths with spaces or special characters. Do NOT install inside Program Files.</p>
+    </div>
+
+  </div>
+  <div class="pg-foot">Engr. Muhammad Imran &nbsp;·&nbsp; 0345-9839105 &nbsp;·&nbsp; engrimranmanik27@gmail.com</div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════
+     PAGE 3 — STEP 1-4: PYTHON + INSTALL + LICENSE
+═══════════════════════════════════════════════════════════ -->
+<div class="page pg">
+  <div class="pg-head"><span class="brand">📦 School Fee Sender — Installation Guide</span><span class="pgnum">Page 3 of 6</span></div>
+  <div class="pg-body">
+
+    <div class="sec-label">Installation Steps 1–4</div>
+    <div class="sec-title">Install Python &amp; Application</div>
+
+    <div class="step-box">
+      <div class="step-header"><div class="step-num">1</div><div class="step-title">Install Python on Windows</div></div>
+      <div class="step-body">
+        <p>Python is the engine that runs the application. It is free and only needs to be installed once per computer.</p>
+        <ol>
+          <li>Open Chrome and go to: <strong>python.org/downloads</strong></li>
+          <li>Click the big yellow <strong>"Download Python 3.x.x"</strong> button</li>
+          <li>Run the downloaded file (python-3.x.x-amd64.exe)</li>
+          <li><strong style="color:#c0392b;">CRITICAL:</strong> On the first screen, tick <strong>"Add Python to PATH"</strong> ✓</li>
+          <li>Click <strong>"Install Now"</strong> and wait for it to finish</li>
+          <li>Click <strong>"Close"</strong> when done</li>
+        </ol>
+        <div class="success">Open Command Prompt and type: <code style="background:#e8f5e9;padding:1px 5px;border-radius:3px;">python --version</code> — you should see "Python 3.x.x"</div>
+        <div class="warn">If you skip "Add Python to PATH", the application will NOT work. You must reinstall Python with that box ticked.</div>
+      </div>
+    </div>
+
+    <div class="step-box">
+      <div class="step-header"><div class="step-num">2</div><div class="step-title">Copy App Folder to Computer</div></div>
+      <div class="step-body">
+        <p>Copy the <strong>App</strong> folder from this USB to the school computer.</p>
+        <ol>
+          <li>Open <strong>This PC</strong> → navigate to <strong>C:\</strong> drive</li>
+          <li>Create a new folder: <strong>C:\SchoolFeeSender</strong></li>
+          <li>Copy everything from <strong>USB → App folder</strong> into <strong>C:\SchoolFeeSender</strong></li>
+        </ol>
+        <div class="tip">Right-click C:\SchoolFeeSender and "Pin to Quick Access" for easy access every day.</div>
+      </div>
+    </div>
+
+    <div class="step-box">
+      <div class="step-header"><div class="step-num">3</div><div class="step-title">Run INSTALL.bat — Install Packages</div></div>
+      <div class="step-body">
+        <p>This installs all required Python libraries automatically. Internet connection required.</p>
+        <ol>
+          <li>Open <strong>C:\SchoolFeeSender</strong> in File Explorer</li>
+          <li>Double-click <strong>INSTALL.bat</strong></li>
+          <li>A black window will open and download packages — <strong>wait 3–5 minutes</strong></li>
+          <li>When you see <strong>"INSTALLATION COMPLETE"</strong> — press any key to close</li>
+        </ol>
+        <div class="success">The window shows "INSTALLATION COMPLETE!" and lists next steps.</div>
+        <div class="warn">If you see "pip is not recognized", Python was not added to PATH. Reinstall Python and tick the PATH checkbox.</div>
+      </div>
+    </div>
+
+    <div class="step-box">
+      <div class="step-header"><div class="step-num">4</div><div class="step-title">Place License File &amp; Run SETUP_LICENSE.bat</div></div>
+      <div class="step-body">
+        <p>The license file activates the software for this specific school.</p>
+        <ol>
+          <li>Copy the <strong>license.lic</strong> file (provided by support) into <strong>C:\SchoolFeeSender</strong></li>
+          <li>Double-click <strong>SETUP_LICENSE.bat</strong></li>
+          <li>It will display the school name, plan, and expiry — verify they are correct</li>
+          <li>Enter school details when prompted (name, address, bank info)</li>
+        </ol>
+        <div class="success">Shows school name, plan type, and expiry date from the license file.</div>
+        <div class="warn">Each license.lic works for ONE school only. Do not copy it to another computer.</div>
+      </div>
+    </div>
+
+  </div>
+  <div class="pg-foot">Engr. Muhammad Imran &nbsp;·&nbsp; 0345-9839105 &nbsp;·&nbsp; engrimranmanik27@gmail.com</div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════
+     PAGE 4 — STEP 5-7: DASHBOARD + WHATSAPP + EXCEL
+═══════════════════════════════════════════════════════════ -->
+<div class="page pg">
+  <div class="pg-head"><span class="brand">📦 School Fee Sender — Installation Guide</span><span class="pgnum">Page 4 of 6</span></div>
+  <div class="pg-body">
+
+    <div class="sec-label">Installation Steps 5–7</div>
+    <div class="sec-title">Dashboard, WhatsApp &amp; Excel Setup</div>
+
+    <div class="step-box">
+      <div class="step-header"><div class="step-num">5</div><div class="step-title">Open Dashboard &amp; Configure School Profile</div></div>
+      <div class="step-body">
+        <p>The dashboard is a web interface that controls everything. It opens in your Chrome browser.</p>
+        <ol>
+          <li>Double-click <strong>START_DASHBOARD.bat</strong></li>
+          <li>Chrome opens automatically at <strong>http://localhost:5000</strong></li>
+          <li>Click <strong>"Schools"</strong> in the left menu → click your school name</li>
+          <li>Upload your <strong>school logo</strong> (PNG recommended)</li>
+          <li>Set your <strong>primary colour</strong> and <strong>header colour</strong></li>
+          <li>Verify bank details are correct → click <strong>"Save School"</strong></li>
+        </ol>
+        <div class="success">Dashboard opens in Chrome and shows the school profile with all details filled in.</div>
+        <div class="tip">Keep the black command window open while using the dashboard. Closing it stops the application.</div>
+      </div>
+    </div>
+
+    <div class="step-box">
+      <div class="step-header"><div class="step-num">6</div><div class="step-title">WhatsApp Login — Scan QR Code (ONE TIME ONLY)</div></div>
+      <div class="step-body">
+        <p>The system uses your existing WhatsApp account via WhatsApp Web. You scan the QR code once and the session is saved permanently.</p>
+        <ol>
+          <li>In the dashboard, click <strong>"Send Challans"</strong> → <strong>"Start WhatsApp Session"</strong></li>
+          <li>A Chrome window opens showing a <strong>WhatsApp Web QR code</strong></li>
+          <li>On your phone: open WhatsApp → tap <strong>⋮ Menu → Linked Devices → Link a Device</strong></li>
+          <li>Point your phone camera at the QR code on screen</li>
+          <li>Wait for the green checkmark — WhatsApp is now connected</li>
+        </ol>
+        <div class="success">WhatsApp Web shows your chat list — the session is saved. You will NOT need to scan again.</div>
+        <div class="warn">Use the school's dedicated WhatsApp number — not a personal number. Keep WhatsApp active on the phone.</div>
+        <div class="tip">If the QR code expires (60 seconds), refresh the page to get a new one.</div>
+      </div>
+    </div>
+
+    <div class="step-box">
+      <div class="step-header"><div class="step-num">7</div><div class="step-title">Prepare Your Student Excel File</div></div>
+      <div class="step-body">
+        <p>Use <strong>Sample_Data/FEE_TEMPLATE.xlsx</strong> from this USB as your starting point. The minimum required columns are:</p>
+        <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:2mm;margin:2mm 0 2mm;">
+          <div style="background:#dbeafe;border-radius:5px;padding:2mm 3mm;text-align:center;font-size:8pt;font-weight:700;color:#1e40af;">Student Name</div>
+          <div style="background:#dbeafe;border-radius:5px;padding:2mm 3mm;text-align:center;font-size:8pt;font-weight:700;color:#1e40af;">Phone Number</div>
+          <div style="background:#dbeafe;border-radius:5px;padding:2mm 3mm;text-align:center;font-size:8pt;font-weight:700;color:#1e40af;">Fee Amount</div>
+          <div style="background:#d1fae5;border-radius:5px;padding:2mm 3mm;text-align:center;font-size:8pt;font-weight:700;color:#065f46;">Class (Optional)</div>
+        </div>
+        <ol>
+          <li>Open <strong>FEE_TEMPLATE.xlsx</strong> from the Sample_Data folder</li>
+          <li>Replace sample data with your actual student records</li>
+          <li>Phone numbers must include country code: <strong>+92XXXXXXXXXX</strong> or <strong>03XXXXXXXXX</strong></li>
+          <li>Save the file as <strong>.xlsx</strong> format</li>
+          <li>Copy it into <strong>C:\SchoolFeeSender\data\input\</strong></li>
+        </ol>
+        <div class="warn">Do NOT merge cells or use formulas in the fee amount column. Plain numbers only (e.g. 5000, not Rs.5,000).</div>
+      </div>
+    </div>
+
+  </div>
+  <div class="pg-foot">Engr. Muhammad Imran &nbsp;·&nbsp; 0345-9839105 &nbsp;·&nbsp; engrimranmanik27@gmail.com</div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════
+     PAGE 5 — STEP 8-9: SEND + DAILY OPERATIONS
+═══════════════════════════════════════════════════════════ -->
+<div class="page pg">
+  <div class="pg-head"><span class="brand">📦 School Fee Sender — Installation Guide</span><span class="pgnum">Page 5 of 6</span></div>
+  <div class="pg-body">
+
+    <div class="sec-label">Installation Steps 8–9</div>
+    <div class="sec-title">Send Challans &amp; Daily Operations</div>
+
+    <div class="step-box">
+      <div class="step-header"><div class="step-num">8</div><div class="step-title">Send Your First Test Challans</div></div>
+      <div class="step-body">
+        <p>Before sending to all parents, test with 2–3 students first to verify the challan looks correct.</p>
+        <ol>
+          <li>Create a test Excel file with <strong>2–3 rows only</strong> (use your own number as test)</li>
+          <li>Copy it into <strong>C:\SchoolFeeSender\data\input\</strong></li>
+          <li>In the dashboard click <strong>"Send Challans"</strong>, select your file, click <strong>"Send Now"</strong></li>
+          <li>Watch the progress bar — each message shows Sent ✓ or Failed ✗</li>
+          <li>Check your phone — you should receive a PDF challan on WhatsApp</li>
+          <li>Verify the challan: logo, school name, bank details, student name, fee amount</li>
+          <li>If everything looks correct, proceed with the full student list</li>
+        </ol>
+        <div class="success">You receive a professional PDF challan on WhatsApp with school logo and all details correct.</div>
+        <div class="tip">Take a screenshot of the received challan and send it to the school principal for approval before mass sending.</div>
+      </div>
+    </div>
+
+    <div class="step-box">
+      <div class="step-header"><div class="step-num">9</div><div class="step-title">Monthly Operations — How to Use Every Month</div></div>
+      <div class="step-body">
+        <p>Once installed, the monthly workflow takes under 10 minutes:</p>
+        <ol>
+          <li><strong>Update Excel file</strong> — update fee amounts for the new month, save</li>
+          <li><strong>Double-click START_DASHBOARD.bat</strong> — opens the dashboard</li>
+          <li><strong>Click "Send Challans"</strong> — select your updated Excel file</li>
+          <li><strong>Click "Send Now"</strong> — system sends to all parents automatically</li>
+          <li><strong>Check History tab</strong> — view sent/failed/pending status for each student</li>
+          <li><strong>Run RETRY_FAILED.bat</strong> — automatically retries any failed messages</li>
+        </ol>
+        <div class="info-box info-green" style="margin-top:3mm;margin-bottom:0;">
+          <h4>🗓️ Recommended Monthly Schedule</h4>
+          <p>
+            <strong>25th of month:</strong> Update Excel with new month fees →
+            <strong>26th:</strong> Send challans →
+            <strong>27th:</strong> Retry failed →
+            <strong>1st:</strong> Check payment records in dashboard
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <div class="sec-label">Automation</div>
+    <div class="sec-title-sm">Set Up Automatic Monthly Sending (Optional)</div>
+    <div class="info-box info-blue">
+      <h4>⚡ Scheduler — Set &amp; Forget</h4>
+      <p>In the dashboard, go to <strong>Scheduler</strong> tab → Add a new schedule → Select your Excel file, choose day of month, time.
+      The system will automatically send challans on that date every month — even without anyone clicking anything.
+      The computer must be ON and START_DASHBOARD.bat must be running for scheduled sends to work.</p>
+    </div>
+
+    <div class="sec-label">Quick Access</div>
+    <div class="sec-title-sm">Create Desktop Shortcuts</div>
+    <div class="step-body" style="border-radius:8px;">
+      <ol>
+        <li>Right-click <strong>START_DASHBOARD.bat</strong> → <strong>Send to → Desktop (create shortcut)</strong></li>
+        <li>Right-click the shortcut on Desktop → <strong>Properties</strong></li>
+        <li>Change the icon: click <strong>Change Icon</strong> → browse to a school icon</li>
+        <li>Rename the shortcut to <strong>"School Fee Sender"</strong></li>
+      </ol>
+      <div class="tip">Run setup_shortcut.py from the App folder to automatically create a desktop shortcut with icon.</div>
+    </div>
+
+  </div>
+  <div class="pg-foot">Engr. Muhammad Imran &nbsp;·&nbsp; 0345-9839105 &nbsp;·&nbsp; engrimranmanik27@gmail.com</div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════
+     PAGE 6 — TROUBLESHOOTING + CONTACT
+═══════════════════════════════════════════════════════════ -->
+<div class="page pg">
+  <div class="pg-head"><span class="brand">📦 School Fee Sender — Installation Guide</span><span class="pgnum">Page 6 of 6</span></div>
+  <div class="pg-body">
+
+    <div class="sec-label">Troubleshooting</div>
+    <div class="sec-title">Common Issues &amp; Solutions</div>
+
+    <table class="trouble">
+      <thead><tr><th>Problem</th><th>Cause</th><th>Solution</th></tr></thead>
+      <tbody>
+        <tr>
+          <td>❌ "python is not recognized"</td>
+          <td>Python not added to PATH</td>
+          <td>Reinstall Python. On first screen tick <strong>"Add Python to PATH"</strong> checkbox.</td>
+        </tr>
+        <tr>
+          <td>❌ "license.lic not found"</td>
+          <td>License file missing from App folder</td>
+          <td>Copy <strong>license.lic</strong> into <strong>C:\SchoolFeeSender\</strong> then re-run SETUP_LICENSE.bat</td>
+        </tr>
+        <tr>
+          <td>❌ QR code not scanning</td>
+          <td>QR expired or camera issue</td>
+          <td>Refresh the browser page to get a new QR code. Open phone camera on bright, steady screen.</td>
+        </tr>
+        <tr>
+          <td>❌ Dashboard won't open</td>
+          <td>Port 5000 in use or Python error</td>
+          <td>Close all black windows and re-run START_DASHBOARD.bat. Restart the computer if needed.</td>
+        </tr>
+        <tr>
+          <td>❌ Messages show "Failed"</td>
+          <td>Invalid phone number or offline</td>
+          <td>Check phone numbers include country code (+92). Run RETRY_FAILED.bat after 5 minutes.</td>
+        </tr>
+        <tr>
+          <td>❌ Chrome opens but no QR</td>
+          <td>Chrome driver version mismatch</td>
+          <td>Run: <code style="background:#f1f5f9;padding:1px 4px;border-radius:3px;">pip install --upgrade webdriver-manager</code> in Command Prompt.</td>
+        </tr>
+        <tr>
+          <td>❌ "License EXPIRED"</td>
+          <td>Subscription expired</td>
+          <td>Contact support to renew. Open dashboard → License page → Renew License button.</td>
+        </tr>
+        <tr>
+          <td>❌ PDF challan is blank/broken</td>
+          <td>Missing logo or template issue</td>
+          <td>Re-upload school logo in dashboard → Schools → Edit. Ensure logo is PNG format.</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div class="sec-label">Post-Installation Checklist</div>
+    <div class="sec-title-sm">Verify Everything is Working</div>
+    <ul class="checklist">
+      <li>Python installed and working (<code style="background:#f1f5f9;padding:1px 4px;border-radius:3px;">python --version</code> shows 3.9+)</li>
+      <li>INSTALL.bat completed without errors</li>
+      <li>license.lic placed in App folder and verified by SETUP_LICENSE.bat</li>
+      <li>School details configured (name, address, bank info)</li>
+      <li>School logo uploaded in dashboard</li>
+      <li>WhatsApp QR code scanned — session active</li>
+      <li>Test challan received on phone — logo and details correct</li>
+      <li>FEE_TEMPLATE.xlsx filled with student data and placed in data/input/</li>
+      <li>Desktop shortcut created for START_DASHBOARD.bat</li>
+      <li>Staff trained on monthly workflow (Step 9)</li>
+    </ul>
+
+    <div class="contact-box" style="margin-top:5mm;">
+      <div class="icon">📞</div>
+      <div>
+        <h4>Need Help? Contact Support Anytime</h4>
+        <p>Response time: less than 1 hour. Remote assistance available via TeamViewer or AnyDesk.</p>
+        <div class="contacts">
+          <div class="c"><div class="lbl">WhatsApp</div><div class="val">0345-9839105</div></div>
+          <div class="c"><div class="lbl">Email</div><div class="val">engrimranmanik27@gmail.com</div></div>
+          <div class="c"><div class="lbl">Remote Help</div><div class="val">TeamViewer / AnyDesk</div></div>
+          <div class="c"><div class="lbl">Support Hours</div><div class="val">9 AM – 10 PM Daily</div></div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+  <div class="pg-foot">School Fee Sender AI Employee &nbsp;·&nbsp; © 2026 Engr. Muhammad Imran &nbsp;·&nbsp; All Rights Reserved</div>
+</div>
+
+</body>
+</html>

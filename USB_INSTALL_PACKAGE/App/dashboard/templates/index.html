@@ -1,0 +1,147 @@
+{% extends 'base.html' %}
+{% block title %}Dashboard — School Fee Sender{% endblock %}
+{% block content %}
+<h4 class="page-title"><i class="bi bi-grid-1x2-fill me-2"></i>Dashboard</h4>
+
+<!-- Stat cards -->
+<div class="row g-3 mb-4">
+  <div class="col-md-3">
+    <div class="card stat-card p-3" style="border-color:#2563EB">
+      <div class="text-muted small">Total Students</div>
+      <div class="fs-3 fw-bold text-primary">{{ stats.total_students }}</div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="card stat-card p-3" style="border-color:#10B981">
+      <div class="text-muted small">Challans Sent (This Month)</div>
+      <div class="fs-3 fw-bold" style="color:#10B981">{{ stats.sent_this_month }}</div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="card stat-card p-3" style="border-color:#EF4444">
+      <div class="text-muted small">Failed Sends</div>
+      <div class="fs-3 fw-bold text-danger">{{ stats.failed_total }}</div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="card stat-card p-3" style="border-color:#F59E0B">
+      <div class="text-muted small">Pending Fees (Rs.)</div>
+      <div class="fs-3 fw-bold" style="color:#B45309">{{ '{:,.0f}'.format(stats.pending_fees) }}</div>
+    </div>
+  </div>
+</div>
+
+<!-- License status card -->
+{% set lc = license %}
+{% if lc.status == 'active' and lc.days_left is not none and lc.days_left <= 7 %}
+<div class="alert alert-warning d-flex align-items-center gap-3 mb-4" role="alert">
+  <i class="bi bi-exclamation-triangle-fill fs-4"></i>
+  <div>
+    <strong>License expiring soon!</strong>
+    Your <strong>{{ lc.plan_type }}</strong> license expires on <strong>{{ lc.expiry_date }}</strong>
+    ({{ lc.days_left }} day{% if lc.days_left != 1 %}s{% endif %} left). Contact support to renew.
+  </div>
+</div>
+{% elif lc.status == 'expired' %}
+<div class="alert alert-danger d-flex align-items-center gap-3 mb-4" role="alert">
+  <i class="bi bi-x-octagon-fill fs-4"></i>
+  <div>
+    <strong>License Expired!</strong>
+    Your license expired on <strong>{{ lc.expiry_date }}</strong>. Sending is disabled. Contact support to renew.
+  </div>
+</div>
+{% elif lc.status == 'suspended' %}
+<div class="alert alert-purple d-flex align-items-center gap-3 mb-4" style="background:#ede9fe;border-color:#7c3aed;color:#4c1d95" role="alert">
+  <i class="bi bi-slash-circle-fill fs-4"></i>
+  <div><strong>License Suspended.</strong> Contact support to reactivate your account.</div>
+</div>
+{% elif lc.status in ('not_found', 'invalid') %}
+<div class="alert alert-secondary d-flex align-items-center gap-3 mb-4" role="alert">
+  <i class="bi bi-question-circle-fill fs-4"></i>
+  <div><strong>No valid license found.</strong> Run <code>generate_license.py</code> to activate this system.</div>
+</div>
+{% else %}
+<div class="card mb-4 stat-card" style="border-color:#10B981">
+  <div class="card-body d-flex align-items-center gap-3 py-2">
+    <i class="bi bi-patch-check-fill fs-4" style="color:#10B981"></i>
+    <div>
+      <span class="fw-semibold" style="color:#065f46">License Active</span>
+      <span class="text-muted ms-2 small">{{ lc.plan_type|capitalize }} plan &bull; expires {{ lc.expiry_date }}
+        {% if lc.days_left is not none %}&bull; {{ lc.days_left }} day{% if lc.days_left != 1 %}s{% endif %} remaining{% endif %}
+      </span>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+<!-- Quick actions -->
+<div class="row g-3">
+  <div class="col-md-4">
+    <div class="card p-4 text-center h-100">
+      <i class="bi bi-file-earmark-arrow-up display-5 text-primary mb-3"></i>
+      <h5>Upload Fee Data</h5>
+      <p class="text-muted small">Upload an Excel or CSV file with student fee records</p>
+      <a href="{{ url_for('students') }}" class="btn btn-primary">Upload File</a>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="card p-4 text-center h-100">
+      <i class="bi bi-send-fill display-5 text-success mb-3"></i>
+      <h5>Send Fee Challans</h5>
+      <p class="text-muted small">Send PDF fee challans to parents via WhatsApp</p>
+      <a href="{{ url_for('send') }}" class="btn btn-success">Send Now</a>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="card p-4 text-center h-100">
+      <i class="bi bi-building display-5 text-warning mb-3"></i>
+      <h5>Manage Schools</h5>
+      <p class="text-muted small">Add schools, upload logos, set voucher colours</p>
+      <div class="d-flex gap-2 justify-content-center">
+        <a href="{{ url_for('import_voucher') }}" class="btn btn-success">Import Voucher</a>
+        <a href="{{ url_for('schools') }}" class="btn btn-warning text-white">Manage</a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Registered schools with logo preview -->
+<h5 class="mt-4 mb-3" style="color:#1E3A5F;font-weight:700">Registered Schools</h5>
+<div class="row g-3">
+{% for sid, p in schools.items() %}
+<div class="col-md-6 col-lg-4">
+  <div class="card h-100" style="border-top:4px solid {{ p.primary_color }};">
+    <div class="card-body d-flex align-items-center gap-3">
+      <!-- Logo preview -->
+      <div style="flex-shrink:0;width:72px;height:72px;border-radius:10px;overflow:hidden;
+                  border:2px solid #e5e7eb;display:flex;align-items:center;justify-content:center;
+                  background:#f8faff;">
+        <img src="{{ url_for('school_logo', sid=sid) }}"
+             style="max-width:68px;max-height:68px;object-fit:contain;"
+             onerror="this.src='{{ url_for('school_logo', sid=sid) }}'">
+      </div>
+      <!-- Info -->
+      <div class="flex-grow-1 min-width-0">
+        <div class="fw-bold text-truncate" style="color:{{ p.header_color }}">{{ p.name }}</div>
+        <div class="text-muted small text-truncate">{{ p.address }}</div>
+        <div class="text-muted small">{{ p.bank_name }}</div>
+        <div class="mt-2 d-flex gap-1">
+          <a href="{{ url_for('school_edit', sid=sid) }}" class="btn btn-xs btn-outline-primary" style="font-size:.75rem;padding:2px 8px">Edit</a>
+          <a href="{{ url_for('school_preview', sid=sid) }}" class="btn btn-xs btn-outline-secondary" style="font-size:.75rem;padding:2px 8px" target="_blank">Preview PDF</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endfor %}
+<div class="col-md-6 col-lg-4">
+  <a href="{{ url_for('school_new') }}" class="card h-100 text-decoration-none"
+     style="border:2px dashed #CBD5E1;background:#F8FAFF;min-height:100px">
+    <div class="card-body d-flex align-items-center justify-content-center gap-2 text-muted">
+      <i class="bi bi-plus-circle fs-4"></i>
+      <span>Add New School</span>
+    </div>
+  </a>
+</div>
+</div>
+{% endblock %}

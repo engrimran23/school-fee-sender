@@ -1,0 +1,351 @@
+╔══════════════════════════════════════════════════════════════════════╗
+║                                                                      ║
+║           INSTALLATION PACKAGE - DELIVERY CHECKLIST                  ║
+║                                                                      ║
+║              What to Give Schools When You Sell                      ║
+║                                                                      ║
+╚══════════════════════════════════════════════════════════════════════╝
+
+Date: April 26, 2026
+Use this checklist when delivering to schools
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+📦 WHAT TO BRING TO SCHOOL
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+### PHYSICAL ITEMS:
+
+[ ] USB Drive with complete "School fee sender Employee" folder
+[ ] USB Drive with Python installer (python-3.x.x.exe)
+[ ] USB Drive with Chrome installer (ChromeSetup.exe)
+[ ] Laptop (for installation and demo)
+[ ] Laptop charger
+[ ] Mouse (optional, but helpful)
+
+### PRINTED MATERIALS:
+
+[ ] ONE_PAGE_USER_MANUAL.txt (2 copies)
+[ ] GETTING_STARTED_CHECKLIST.txt (2 copies)
+[ ] QUICK_REFERENCE.txt (2 copies)
+[ ] INSTALLATION_PACKAGE_GUIDE.md (1 copy)
+[ ] Your business card (5 copies)
+[ ] Invoice/Receipt (2 copies)
+
+### DIGITAL FILES ON USB:
+
+[ ] Complete "School fee sender Employee" folder
+[ ] Python installer (offline backup)
+[ ] Chrome installer (offline backup)
+[ ] All documentation files
+[ ] Sample Excel template
+[ ] This checklist
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🔧 INSTALLATION PROCESS (30 MINUTES)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+### STEP 1: PREPARATION (5 minutes)
+
+[ ] Arrive 10 minutes early
+[ ] Set up your laptop
+[ ] Connect to their WiFi
+[ ] Test internet connection
+[ ] Greet school staff professionally
+
+### STEP 2: COPY FILES (5 minutes)
+
+[ ] Insert USB drive
+[ ] Copy "School fee sender Employee" folder to their computer
+[ ] Recommended location: C:\School Fee Sender\
+[ ] Verify all files copied successfully
+[ ] Don't remove USB yet (need installers)
+
+### STEP 3: INSTALL PYTHON (5 minutes)
+
+[ ] Check if Python already installed (python --version)
+[ ] If not installed:
+    [ ] Run python installer from USB
+    [ ] ⚠️ CHECK "Add Python to PATH" box
+    [ ] Click "Install Now"
+    [ ] Wait for completion
+    [ ] Verify: python --version shows 3.8+
+
+### STEP 4: INSTALL CHROME (3 minutes)
+
+[ ] Check if Chrome already installed
+[ ] If not installed:
+    [ ] Run Chrome installer from USB
+    [ ] Follow prompts
+    [ ] Wait for completion
+
+### STEP 5: INSTALL DEPENDENCIES (3 minutes)
+
+[ ] Go to: School fee sender Employee folder
+[ ] Double-click: INSTALL.bat
+[ ] Wait for installation (2-3 minutes)
+[ ] Verify "Installation Complete" message
+[ ] Press any key to close
+
+### STEP 6: CONFIGURE SCHOOL DETAILS (5 minutes)
+
+[ ] Open .env file with Notepad
+[ ] Ask school for their details:
+    [ ] School name
+    [ ] Complete address
+    [ ] Phone number
+    [ ] Email address
+    [ ] Bank name
+    [ ] Account number
+    [ ] Account title
+[ ] Update all fields in .env file
+[ ] Save file (Ctrl+S)
+[ ] Close Notepad
+
+### STEP 7: WHATSAPP SETUP (2 minutes)
+
+[ ] Double-click: FIRST_TIME_SETUP.bat
+[ ] Chrome opens with WhatsApp Web
+[ ] Ask school staff to scan QR code with their phone
+[ ] Wait for successful login
+[ ] Explain: "You'll never need to scan again!"
+[ ] Press any key to close
+
+### STEP 8: TEST RUN (5 minutes)
+
+[ ] Double-click: TEST_RUN.bat
+[ ] Type: sample_fees.xlsx
+[ ] Press Enter
+[ ] Wait for completion
+[ ] Show them the report
+[ ] Go to: data/output/challans/
+[ ] Open a PDF
+[ ] Verify school details are correct
+[ ] Show them what parents will receive
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🎓 TRAINING SESSION (30 MINUTES)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+### PART 1: SHOW THEM THE 3 STEPS (10 minutes)
+
+[ ] Explain: "It's just 3 simple steps"
+[ ] Step 1: Put Excel file in data/input/
+    [ ] Show them the folder
+    [ ] Show them the template
+    [ ] Explain the required columns
+[ ] Step 2: Double-click SEND_VOUCHERS.bat
+    [ ] Show them the file
+    [ ] Explain what happens
+[ ] Step 3: Done! All parents receive vouchers
+    [ ] Show them a sample PDF
+    [ ] Explain the report
+
+### PART 2: HANDS-ON PRACTICE (15 minutes)
+
+[ ] Let THEM do it (you guide):
+    [ ] Open the template
+    [ ] Add 2-3 test students
+    [ ] Save the file
+    [ ] Put in data/input/ folder
+    [ ] Double-click TEST_RUN.bat
+    [ ] Enter filename
+    [ ] Wait for completion
+    [ ] Read the report together
+    [ ] Open the PDFs together
+[ ] Answer their questions
+[ ] Repeat if needed
+
+### PART 3: IMPORTANT REMINDERS (5 minutes)
+
+[ ] Phone numbers MUST start with +92
+[ ] Excel file MUST be in data/input/ folder
+[ ] Don't close window while sending
+[ ] QR code only scanned once (already done!)
+[ ] PDFs saved automatically
+[ ] Keep backup of Excel files
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+📄 HANDOVER DOCUMENTS
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+### GIVE THEM THESE PRINTED DOCUMENTS:
+
+[ ] ONE_PAGE_USER_MANUAL.txt
+    - Tell them: "Keep this on your desk"
+
+[ ] GETTING_STARTED_CHECKLIST.txt
+    - Tell them: "Follow this for first use"
+
+[ ] QUICK_REFERENCE.txt
+    - Tell them: "Quick reference for common questions"
+
+[ ] Your business card
+    - Tell them: "Call anytime if you need help"
+
+[ ] Invoice/Receipt
+    - Get their signature
+    - Keep one copy for yourself
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+✅ FINAL VERIFICATION
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Before leaving, verify:
+
+[ ] Python installed and working
+[ ] Chrome installed
+[ ] All dependencies installed
+[ ] School details configured correctly
+[ ] WhatsApp QR code scanned
+[ ] Test run completed successfully
+[ ] Sample PDF shows correct school details
+[ ] Staff knows how to use it
+[ ] Staff practiced at least once
+[ ] All questions answered
+[ ] Printed materials given
+[ ] Your contact info provided
+[ ] Invoice signed
+[ ] They are confident using the system
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+📞 SUPPORT INFORMATION
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+### TELL THEM:
+
+"You have 1 month of free support included. If you have any questions
+or issues, contact me anytime:
+
+Phone: [Your Phone]
+WhatsApp: [Your WhatsApp]
+Email: [Your Email]
+
+I'm available Monday-Friday, 9 AM - 5 PM.
+
+For urgent issues, call or WhatsApp me directly."
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🎁 BONUS TIPS
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+### TO MAKE A GREAT IMPRESSION:
+
+[ ] Be professional and friendly
+[ ] Arrive on time (or early)
+[ ] Dress professionally
+[ ] Be patient during training
+[ ] Answer all questions thoroughly
+[ ] Don't rush them
+[ ] Make sure they're comfortable
+[ ] Leave your contact info visible
+[ ] Follow up in 2-3 days
+[ ] Ask for testimonial after 1 week
+
+### COMMON QUESTIONS TO EXPECT:
+
+Q: "Do we scan QR code every time?"
+A: "No! Only once. We just did it. Never again."
+
+Q: "What if we make a mistake?"
+A: "No problem! Just fix the Excel file and send again."
+
+Q: "How long does it take?"
+A: "10-15 minutes for 500 students. Much faster than 5+ hours manually!"
+
+Q: "What if some messages fail?"
+A: "Just double-click RETRY_FAILED.bat. It retries automatically."
+
+Q: "Can we send to specific students only?"
+A: "Yes! Just create Excel with only those students."
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+📋 POST-INSTALLATION FOLLOW-UP
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+### DAY 2-3: FOLLOW-UP CALL
+
+[ ] Call to check how it's going
+[ ] Ask if they have questions
+[ ] Offer remote assistance if needed
+[ ] Remind them you're available
+
+### WEEK 1: CHECK-IN
+
+[ ] Call or WhatsApp
+[ ] Ask if they've used it
+[ ] Ask about their experience
+[ ] Resolve any issues
+[ ] Ask for feedback
+
+### WEEK 2: TESTIMONIAL REQUEST
+
+[ ] If they're happy, ask for testimonial
+[ ] Request video testimonial (best!)
+[ ] Or written testimonial
+[ ] Ask for referrals (2-3 other schools)
+[ ] Offer referral bonus
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+💰 PAYMENT COLLECTION
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+### BEFORE LEAVING:
+
+[ ] Collect payment (if not already paid)
+[ ] Provide invoice/receipt
+[ ] Get their signature on invoice
+[ ] Thank them for their business
+[ ] Remind them of support availability
+
+### PAYMENT OPTIONS:
+
+[ ] Cash
+[ ] Bank transfer
+[ ] Cheque
+[ ] Online payment
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+📝 INSTALLATION RECORD
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+**School Name:** _________________________________
+
+**Contact Person:** _________________________________
+
+**Phone:** _________________________________
+
+**Email:** _________________________________
+
+**Installation Date:** _________________________________
+
+**Installation Time:** _______ to _______
+
+**Installed By:** _________________________________
+
+**Payment Status:** [ ] Paid  [ ] Pending
+
+**Amount:** Rs. _____________
+
+**Issues Encountered:** _________________________________
+
+**Notes:** _________________________________
+
+**Follow-up Date:** _________________________________
+
+**Signature (School):** _________________________________
+
+**Signature (Installer):** _________________________________
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+✅ INSTALLATION COMPLETE!
+
+School is ready to save 5+ hours every month! 🎉
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+**Keep this checklist for your records**
+
+**Next Installation:** _________________________________
+
+**Date:** April 26, 2026

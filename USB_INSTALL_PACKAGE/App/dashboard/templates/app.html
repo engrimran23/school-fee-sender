@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#1E3A5F">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Fee Sender">
+<title>Fee Sender — Mobile</title>
+<link rel="shortcut icon" href="/favicon.ico" type="image/x-icon">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; }
+  body { background: #F0F4F8; font-family: 'Segoe UI', sans-serif; margin: 0; padding: 0; padding-bottom: 80px; }
+  .top-bar { background: #1E3A5F; color: #fff; padding: 16px 20px 12px; display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 100; }
+  .top-bar .brand { font-size: 1.1rem; font-weight: 700; }
+  .top-bar .brand small { display: block; font-size: .7rem; font-weight: 400; color: #94afc7; }
+  .stats-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 16px; }
+  .stat-card { background: #fff; border-radius: 12px; padding: 14px; box-shadow: 0 2px 8px rgba(0,0,0,.07); border-left: 4px solid; }
+  .stat-card .label { font-size: .75rem; color: #6B7280; margin-bottom: 4px; }
+  .stat-card .value { font-size: 1.6rem; font-weight: 700; }
+  .section-title { font-size: .8rem; font-weight: 700; color: #6B7280; text-transform: uppercase; letter-spacing: .06em; padding: 0 16px 8px; }
+  .action-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 0 16px 16px; }
+  .action-btn { background: #fff; border-radius: 14px; padding: 20px 14px; text-align: center; text-decoration: none; box-shadow: 0 2px 8px rgba(0,0,0,.07); color: #1E3A5F; transition: transform .1s, box-shadow .1s; display: block; }
+  .action-btn:active { transform: scale(.97); box-shadow: 0 1px 4px rgba(0,0,0,.1); }
+  .action-btn:hover { color: #1E3A5F; text-decoration: none; }
+  .action-btn i { font-size: 2rem; margin-bottom: 8px; display: block; }
+  .action-btn .btn-label { font-size: .85rem; font-weight: 600; }
+  .action-btn.primary { background: #2563EB; color: #fff; }
+  .action-btn.primary:hover { color: #fff; }
+  .bottom-nav { position: fixed; bottom: 0; left: 0; right: 0; background: #fff; border-top: 1px solid #E5E7EB; display: flex; padding: 8px 0 12px; z-index: 200; }
+  .bottom-nav a { flex: 1; text-align: center; text-decoration: none; color: #6B7280; font-size: .65rem; font-weight: 500; }
+  .bottom-nav a i { display: block; font-size: 1.3rem; margin-bottom: 2px; }
+  .bottom-nav a.active { color: #2563EB; }
+  .license-bar { margin: 0 16px 16px; border-radius: 10px; padding: 10px 14px; font-size: .78rem; }
+  .license-bar.active { background: #d1fae5; color: #065f46; }
+  .license-bar.warning { background: #fef3c7; color: #92400e; }
+  .license-bar.danger { background: #fee2e2; color: #7f1d1d; }
+</style>
+</head>
+<body>
+
+<!-- Top bar -->
+<div class="top-bar">
+  <div class="brand">
+    <i class="bi bi-mortarboard-fill me-2"></i>Fee Sender
+    <small>School Fee Management</small>
+  </div>
+  <a href="/install" style="color:#94afc7;font-size:.75rem;text-decoration:none;">
+    <i class="bi bi-download me-1"></i>Install App
+  </a>
+</div>
+
+<!-- License status -->
+{% set lc = license %}
+{% if lc.status == 'active' and lc.days_left is not none and lc.days_left <= 7 %}
+<div class="license-bar warning mt-3">
+  <i class="bi bi-exclamation-triangle-fill me-1"></i>
+  License expires in {{ lc.days_left }} day{% if lc.days_left != 1 %}s{% endif %} — Renew now
+</div>
+{% elif lc.status == 'expired' %}
+<div class="license-bar danger mt-3">
+  <i class="bi bi-x-octagon-fill me-1"></i>License Expired — Sending disabled
+</div>
+{% elif lc.status == 'active' %}
+<div class="license-bar active mt-3">
+  <i class="bi bi-patch-check-fill me-1"></i>License Active — {{ lc.plan_type|upper }} &bull; expires {{ lc.expiry_date }}
+</div>
+{% endif %}
+
+<!-- Stats -->
+<div class="stats-row">
+  <div class="stat-card" style="border-color:#2563EB">
+    <div class="label">Students</div>
+    <div class="value" style="color:#2563EB">{{ stats.total_students }}</div>
+  </div>
+  <div class="stat-card" style="border-color:#10B981">
+    <div class="label">Sent This Month</div>
+    <div class="value" style="color:#10B981">{{ stats.sent_this_month }}</div>
+  </div>
+  <div class="stat-card" style="border-color:#EF4444">
+    <div class="label">Failed Sends</div>
+    <div class="value" style="color:#EF4444">{{ stats.failed_total }}</div>
+  </div>
+  <div class="stat-card" style="border-color:#F59E0B">
+    <div class="label">Pending Fees (Rs.)</div>
+    <div class="value" style="color:#B45309;font-size:1.1rem;">{{ '{:,.0f}'.format(stats.pending_fees) }}</div>
+  </div>
+</div>
+
+<!-- Quick Actions -->
+<div class="section-title">Quick Actions</div>
+<div class="action-grid">
+  <a href="/send" class="action-btn primary">
+    <i class="bi bi-send-fill"></i>
+    <span class="btn-label">Send Challans</span>
+  </a>
+  <a href="/students" class="action-btn">
+    <i class="bi bi-people-fill" style="color:#2563EB"></i>
+    <span class="btn-label">Students</span>
+  </a>
+  <a href="/history" class="action-btn">
+    <i class="bi bi-clock-history" style="color:#10B981"></i>
+    <span class="btn-label">History</span>
+  </a>
+  <a href="/payments" class="action-btn">
+    <i class="bi bi-cash-stack" style="color:#F59E0B"></i>
+    <span class="btn-label">Payments</span>
+  </a>
+  <a href="/schools" class="action-btn">
+    <i class="bi bi-building" style="color:#8B5CF6"></i>
+    <span class="btn-label">Schools</span>
+  </a>
+  <a href="/scheduler" class="action-btn">
+    <i class="bi bi-calendar-check" style="color:#EC4899"></i>
+    <span class="btn-label">Scheduler</span>
+  </a>
+</div>
+
+<!-- Bottom Nav -->
+<div class="bottom-nav">
+  <a href="/app" class="active"><i class="bi bi-grid-1x2-fill"></i>Home</a>
+  <a href="/send"><i class="bi bi-send-fill"></i>Send</a>
+  <a href="/students"><i class="bi bi-people-fill"></i>Students</a>
+  <a href="/history"><i class="bi bi-clock-history"></i>History</a>
+  <a href="/license"><i class="bi bi-patch-check"></i>License</a>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

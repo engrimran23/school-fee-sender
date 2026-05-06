@@ -1,0 +1,91 @@
+================================================================
+  SCHOOL FEE SENDER — ALL ACCESS LINKS
+  Last Updated: 2026-05-05
+================================================================
+
+================================================================
+  PERMANENT LINKS (any WiFi, mobile data, anywhere in world)
+================================================================
+
+  Install Page  : https://feesender.serveousercontent.com/install
+  Mobile App    : https://feesender.serveousercontent.com/app
+  Desktop       : https://feesender.serveousercontent.com
+  Send Challans : https://feesender.serveousercontent.com/send
+  Students      : https://feesender.serveousercontent.com/students
+  History       : https://feesender.serveousercontent.com/history
+  Payments      : https://feesender.serveousercontent.com/payments
+  Scheduler     : https://feesender.serveousercontent.com/scheduler
+  Schools       : https://feesender.serveousercontent.com/schools
+  License       : https://feesender.serveousercontent.com/license
+
+  NOTE: These links only work while START_WITH_TUNNEL.bat is
+        running on the PC. Close it = links go offline.
+
+
+================================================================
+  LOCAL LINKS (same WiFi only, no tunnel needed)
+================================================================
+
+  Desktop       : http://localhost:5000
+  Mobile App    : http://localhost:5000/app
+  Install Page  : http://localhost:5000/install
+  Send Challans : http://localhost:5000/send
+  Students      : http://localhost:5000/students
+  History       : http://localhost:5000/history
+  Payments      : http://localhost:5000/payments
+  Scheduler     : http://localhost:5000/scheduler
+  Schools       : http://localhost:5000/schools
+  License       : http://localhost:5000/license
+
+  Phone (WiFi)  : http://192.168.100.63:5000/app
+  NOTE: Phone IP may change. Check with: ipconfig
+
+
+================================================================
+  HOW TO START (one double-click does everything)
+================================================================
+
+  Double-click: START_WITH_TUNNEL.bat
+  -- Starts Flask dashboard server
+  -- Starts permanent tunnel (feesender.serveousercontent.com)
+  -- Opens app automatically in browser
+
+  To start dashboard only (no tunnel):
+  > python dashboard/app.py
+
+
+================================================================
+  INSTALL THE APP ON ANDROID PHONE
+================================================================
+
+  1. Open Chrome on Android phone
+  2. Go to: feesender.serveousercontent.com/install
+  3. Tap green "Install App — Free" button
+  4. App icon appears on home screen
+  5. Opens full screen like WhatsApp (no browser bar)
+
+  Share install link via WhatsApp to any phone:
+  https://feesender.serveousercontent.com/install
+
+
+================================================================
+  SSH KEY (permanent tunnel — DO NOT DELETE THESE FILES)
+================================================================
+
+  Private Key : C:\Users\lenovo\.ssh\serveo_key
+  Public Key  : C:\Users\lenovo\.ssh\serveo_key.pub
+  Registered  : https://console.serveo.net
+  Subdomain   : feesender (locked to this PC's SSH key)
+
+  Manual tunnel command (if bat file doesn't work):
+  ssh -o StrictHostKeyChecking=no -i "C:\Users\lenovo\.ssh\serveo_key" -R feesender:80:localhost:5000 serveo.net
+
+
+================================================================
+  PERMANENT FIREWALL FIX (run ONCE as Administrator)
+================================================================
+
+  After running this, phone works on same WiFi without tunnel:
+  netsh advfirewall firewall add rule name="Flask Port 5000" dir=in action=allow protocol=TCP localport=5000
+
+================================================================

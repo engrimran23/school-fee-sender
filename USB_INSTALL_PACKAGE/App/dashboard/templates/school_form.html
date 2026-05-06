@@ -1,0 +1,207 @@
+{% extends 'base.html' %}
+{% block title %}{{ action }} School{% endblock %}
+{% block content %}
+<div class="d-flex align-items-center mb-4">
+  <a href="{{ url_for('schools') }}" class="btn btn-outline-secondary btn-sm me-3"><i class="bi bi-arrow-left"></i></a>
+  <h4 class="page-title mb-0">{{ action }} School Profile</h4>
+</div>
+
+<div class="card">
+  <div class="card-body">
+    <form method="POST" enctype="multipart/form-data">
+
+      <h5 class="text-primary mb-3"><i class="bi bi-info-circle me-2"></i>Basic Information</h5>
+      <div class="row g-3 mb-4">
+        {% if not school %}
+        <div class="col-md-4">
+          <label class="form-label">School ID <span class="text-danger">*</span></label>
+          <input name="school_id" class="form-control" placeholder="e.g. pak_turk_main" required>
+          <div class="form-text">Short unique code — no spaces (use underscores)</div>
+        </div>
+        {% endif %}
+        <div class="col-md-8">
+          <label class="form-label">School Name <span class="text-danger">*</span></label>
+          <input name="name" class="form-control" value="{{ school.name if school else '' }}" placeholder="e.g. PAK TURK MAARIF - Main Branch" required>
+        </div>
+        <div class="col-12">
+          <label class="form-label">Address</label>
+          <input name="address" class="form-control" value="{{ school.address if school else '' }}" placeholder="Street, City, Country">
+        </div>
+        <div class="col-md-6">
+          <label class="form-label">Phone</label>
+          <input name="phone" class="form-control" value="{{ school.phone if school else '' }}" placeholder="+92-51-1234567">
+        </div>
+        <div class="col-md-6">
+          <label class="form-label">Email</label>
+          <input name="email" type="email" class="form-control" value="{{ school.email if school else '' }}" placeholder="admin@school.edu.pk">
+        </div>
+      </div>
+
+      <h5 class="text-primary mb-3"><i class="bi bi-bank me-2"></i>Bank Details (shown on fee voucher)</h5>
+      <div class="row g-3 mb-4">
+        <div class="col-md-4">
+          <label class="form-label">Bank Name</label>
+          <input name="bank_name" class="form-control" value="{{ school.bank_name if school else '' }}" placeholder="Meezan Bank">
+        </div>
+        <div class="col-md-4">
+          <label class="form-label">Account Number</label>
+          <input name="account_number" class="form-control" value="{{ school.account_number if school else '' }}" placeholder="0123456789012">
+        </div>
+        <div class="col-md-4">
+          <label class="form-label">Account Title</label>
+          <input name="account_title" class="form-control" value="{{ school.account_title if school else '' }}" placeholder="SCHOOL NAME">
+        </div>
+      </div>
+
+      <h5 class="text-primary mb-3"><i class="bi bi-palette me-2"></i>Voucher Appearance</h5>
+      <div class="row g-3 mb-4">
+        <div class="col-md-4">
+          <label class="form-label">School Logo</label>
+          <!-- Live logo preview -->
+          <div class="mb-2 d-flex align-items-center gap-3">
+            <div id="logoBox" style="width:80px;height:80px;border-radius:10px;border:2px solid #e5e7eb;
+                        background:#f8faff;display:flex;align-items:center;justify-content:center;overflow:hidden;">
+              {% if school %}
+              <img id="logoImg" src="{{ url_for('school_logo', sid=school.school_id) }}"
+                   style="max-width:76px;max-height:76px;object-fit:contain;">
+              {% else %}
+              <i id="logoPlaceholder" class="bi bi-image text-muted fs-3"></i>
+              <img id="logoImg" style="max-width:76px;max-height:76px;object-fit:contain;display:none;">
+              {% endif %}
+            </div>
+            <div>
+              {% if school and school.logo_exists %}
+              <span class="badge bg-success mb-1"><i class="bi bi-check-circle me-1"></i>Logo uploaded</span><br>
+              {% endif %}
+              <small class="text-muted">PNG recommended<br>Transparent background</small>
+            </div>
+          </div>
+          <input name="logo" type="file" class="form-control" accept="image/*" id="logoInput">
+        </div>
+        <div class="col-md-4">
+          <label class="form-label">Primary Colour (table header)</label>
+          <div class="input-group">
+            <input type="color" name="primary_color" class="form-control form-control-color" value="{{ school.primary_color if school else '#2563EB' }}">
+            <input type="text" class="form-control" value="{{ school.primary_color if school else '#2563EB' }}" readonly>
+          </div>
+        </div>
+        <div class="col-md-4">
+          <label class="form-label">Header Colour (school name)</label>
+          <div class="input-group">
+            <input type="color" name="header_color" class="form-control form-control-color" value="{{ school.header_color if school else '#1E3A5F' }}">
+            <input type="text" class="form-control" value="{{ school.header_color if school else '#1E3A5F' }}" readonly>
+          </div>
+        </div>
+      </div>
+
+      <h5 class="text-primary mb-3"><i class="bi bi-file-earmark-pdf me-2"></i>Fee Voucher Template <span class="badge bg-success ms-2" style="font-size:.7rem">Pixel-Perfect Replication</span></h5>
+      <div class="row g-3 mb-4">
+        <div class="col-12">
+          {% if school and school.voucher_template_pdf %}
+          <div class="alert alert-success py-2 mb-2">
+            <i class="bi bi-check-circle-fill me-2"></i>
+            <strong>Template Active</strong> — all challans for this school are replicated from the uploaded voucher.
+            Drag a new PDF below to replace it.
+          </div>
+          {% endif %}
+          <div id="voucherDropZone"
+               class="rounded-3 p-4 text-center"
+               style="border:2px dashed #CBD5E1;background:#F8FAFF;cursor:pointer;transition:all .2s;min-height:130px;
+                      display:flex;flex-direction:column;align-items:center;justify-content:center;">
+            <div id="vDropDefault">
+              <i class="bi bi-file-earmark-arrow-up fs-2 text-primary mb-2 d-block"></i>
+              <div class="fw-semibold mb-1">Drag your school fee voucher PDF here</div>
+              <div class="text-muted small mb-2">The system will replicate its EXACT layout for every challan generated</div>
+              <button type="button" class="btn btn-outline-primary btn-sm"
+                      onclick="document.getElementById('voucherInput').click()">Browse PDF</button>
+            </div>
+            <div id="vDropReady" class="d-none">
+              <i class="bi bi-file-earmark-check fs-2 text-success mb-2 d-block"></i>
+              <div class="fw-semibold text-success" id="vDropName"></div>
+              <button type="button" class="btn btn-link btn-sm text-muted mt-1" onclick="resetVoucherDrop()">Choose different file</button>
+            </div>
+          </div>
+          <input name="voucher_template" type="file" id="voucherInput" accept=".pdf" class="d-none">
+        </div>
+      </div>
+
+      <h5 class="text-primary mb-3"><i class="bi bi-key me-2"></i>License</h5>
+      <div class="row g-3 mb-4">
+        <div class="col-md-6">
+          <label class="form-label">License Key</label>
+          <input name="license_key" class="form-control" value="{{ school.license_key if school else '' }}" placeholder="PTM-XXXX-XXXX-XXXX-XXXX">
+        </div>
+      </div>
+
+      <div class="d-flex gap-2">
+        <button type="submit" class="btn btn-primary px-5"><i class="bi bi-save me-2"></i>Save School</button>
+        <a href="{{ url_for('schools') }}" class="btn btn-outline-secondary">Cancel</a>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+// Sync color picker to text input
+document.querySelectorAll('input[type=color]').forEach(function(picker){
+  picker.addEventListener('input', function(){
+    this.nextElementSibling.value = this.value;
+  });
+});
+
+// Live logo preview when user picks a file
+document.getElementById('logoInput').addEventListener('change', function(){
+  const file = this.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = function(e){
+    const img = document.getElementById('logoImg');
+    const placeholder = document.getElementById('logoPlaceholder');
+    img.src = e.target.result;
+    img.style.display = 'block';
+    if (placeholder) placeholder.style.display = 'none';
+  };
+  reader.readAsDataURL(file);
+});
+
+// Voucher template drag-drop
+const vZone  = document.getElementById('voucherDropZone');
+const vInput = document.getElementById('voucherInput');
+
+['dragover','dragenter'].forEach(ev => vZone.addEventListener(ev, e => {
+  e.preventDefault();
+  vZone.style.borderColor = '#2563EB';
+  vZone.style.background  = '#DBEAFE';
+}));
+['dragleave','dragend'].forEach(ev => vZone.addEventListener(ev, () => {
+  vZone.style.borderColor = '#CBD5E1';
+  vZone.style.background  = '#F8FAFF';
+}));
+vZone.addEventListener('drop', e => {
+  e.preventDefault();
+  vZone.style.borderColor = '#CBD5E1';
+  vZone.style.background  = '#F8FAFF';
+  if (e.dataTransfer.files[0]) {
+    vInput.files = e.dataTransfer.files;
+    showVoucherReady(e.dataTransfer.files[0].name);
+  }
+});
+vInput.addEventListener('change', () => {
+  if (vInput.files[0]) showVoucherReady(vInput.files[0].name);
+});
+function showVoucherReady(name) {
+  document.getElementById('vDropDefault').classList.add('d-none');
+  document.getElementById('vDropReady').classList.remove('d-none');
+  document.getElementById('vDropName').textContent = name;
+  vZone.style.borderColor = '#10B981';
+  vZone.style.background  = '#ECFDF5';
+}
+function resetVoucherDrop() {
+  document.getElementById('vDropDefault').classList.remove('d-none');
+  document.getElementById('vDropReady').classList.add('d-none');
+  vZone.style.borderColor = '#CBD5E1';
+  vZone.style.background  = '#F8FAFF';
+}
+</script>
+{% endblock %}

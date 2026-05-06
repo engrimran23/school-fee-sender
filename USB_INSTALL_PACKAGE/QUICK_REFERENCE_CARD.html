@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Quick Reference Card — School Fee Sender</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:'Segoe UI',Arial,sans-serif;background:#e0e4ea;}
+.card{width:148mm;min-height:210mm;margin:6mm auto;background:#fff;box-shadow:0 4px 16px rgba(0,0,0,.15);display:flex;flex-direction:column;}
+.card-head{background:linear-gradient(90deg,#071e3d,#1565c0);color:#fff;padding:6mm 8mm 5mm;}
+.card-head h1{font-size:14pt;font-weight:900;margin-bottom:1mm;}
+.card-head h1 span{color:#29b6f6;}
+.card-head p{font-size:8pt;color:rgba(255,255,255,.7);}
+.card-divider{height:3px;background:linear-gradient(90deg,#29b6f6,#66bb6a);}
+.card-body{flex:1;padding:5mm 7mm;}
+.section{margin-bottom:4mm;}
+.sec-lbl{font-size:7pt;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:#1565c0;margin-bottom:1.5mm;}
+.step-row{display:flex;gap:2.5mm;align-items:flex-start;padding:1.5mm 0;border-bottom:1px solid #f3f4f6;}
+.step-row:last-child{border-bottom:none;}
+.num{width:5.5mm;height:5.5mm;border-radius:50%;background:#1565c0;color:#fff;font-size:8pt;font-weight:900;display:flex;align-items:center;justify-content:center;flex-shrink:0;margin-top:0.5mm;}
+.step-text{font-size:8.5pt;color:#1f2937;line-height:1.4;}
+.step-text strong{color:#071e3d;}
+.step-text .file{background:#1e293b;color:#7dd3fc;font-family:Consolas,monospace;font-size:7.5pt;padding:1px 4px;border-radius:3px;}
+.note{border-radius:5px;padding:2mm 3mm;font-size:7.5pt;margin-bottom:2mm;}
+.note-green{background:#f0fdf4;border:1px solid #86efac;color:#166534;}
+.note-amber{background:#fffbeb;border:1px solid #fcd34d;color:#92400e;}
+.note-red{background:#fff1f2;border:1px solid #fca5a5;color:#991b1b;}
+.note strong{font-weight:800;}
+.badge-row{display:flex;gap:2mm;flex-wrap:wrap;margin-top:1.5mm;}
+.badge{font-size:7pt;font-weight:700;padding:1.5px 7px;border-radius:10px;}
+.badge-blue{background:#dbeafe;color:#1e40af;}
+.badge-green{background:#d1fae5;color:#065f46;}
+.card-foot{background:#071e3d;padding:4mm 7mm;color:#fff;}
+.contact-row{display:flex;gap:4mm;}
+.contact-item .lbl{font-size:6.5pt;color:rgba(255,255,255,.45);text-transform:uppercase;letter-spacing:.06em;}
+.contact-item .val{font-size:8.5pt;font-weight:700;}
+@media print{
+  body{background:#fff;}
+  .card{box-shadow:none;margin:0;width:148mm;min-height:210mm;}
+  @page{size:A5;margin:0;}
+}
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="card-head">
+    <h1>School Fee Sender <span>AI Employee</span></h1>
+    <p>Quick Reference Card — Print &amp; Laminate for Daily Use</p>
+  </div>
+  <div class="card-divider"></div>
+  <div class="card-body">
+
+    <div class="section">
+      <div class="sec-lbl">🚀 First-Time Installation (Do Once)</div>
+      <div class="step-row"><div class="num">1</div><div class="step-text">Install Python from <strong>python.org</strong> — tick <strong>"Add to PATH"</strong></div></div>
+      <div class="step-row"><div class="num">2</div><div class="step-text">Copy <strong>App folder</strong> to <span class="file">C:\SchoolFeeSender</span></div></div>
+      <div class="step-row"><div class="num">3</div><div class="step-text">Place <strong>license.lic</strong> inside App folder</div></div>
+      <div class="step-row"><div class="num">4</div><div class="step-text">Run <span class="file">INSTALL.bat</span> — wait 3–5 minutes for packages</div></div>
+      <div class="step-row"><div class="num">5</div><div class="step-text">Run <span class="file">SETUP_LICENSE.bat</span> — enter school details</div></div>
+      <div class="step-row"><div class="num">6</div><div class="step-text">Run <span class="file">START_DASHBOARD.bat</span> — open dashboard in Chrome</div></div>
+      <div class="step-row"><div class="num">7</div><div class="step-text">Dashboard → Send Challans → <strong>Scan WhatsApp QR code</strong> with phone</div></div>
+      <div class="step-row"><div class="num">8</div><div class="step-text">Dashboard → Schools → Upload logo, set colours, verify bank details</div></div>
+    </div>
+
+    <div class="section">
+      <div class="sec-lbl">📅 Every Month (10 Minutes)</div>
+      <div class="step-row"><div class="num">1</div><div class="step-text">Update Excel file with new month fees → save to <span class="file">data\input\</span></div></div>
+      <div class="step-row"><div class="num">2</div><div class="step-text">Double-click <span class="file">START_DASHBOARD.bat</span></div></div>
+      <div class="step-row"><div class="num">3</div><div class="step-text">Click <strong>Send Challans</strong> → select file → click <strong>Send Now</strong></div></div>
+      <div class="step-row"><div class="num">4</div><div class="step-text">Wait for completion — monitor sent ✓ / failed ✗ count</div></div>
+      <div class="step-row"><div class="num">5</div><div class="step-text">Run <span class="file">RETRY_FAILED.bat</span> to resend any failed messages</div></div>
+      <div class="step-row"><div class="num">6</div><div class="step-text">Check <strong>History</strong> tab for full delivery report</div></div>
+    </div>
+
+    <div class="section">
+      <div class="sec-lbl">⚠️ Quick Fixes</div>
+      <div class="note note-red"><strong>Black window closes instantly:</strong> Run as Administrator — right-click bat file → "Run as Administrator"</div>
+      <div class="note note-amber"><strong>QR code expired:</strong> Refresh the Chrome page — new QR code appears within 5 seconds</div>
+      <div class="note note-amber"><strong>Messages failing:</strong> Check phone numbers start with +92 or 03. Run RETRY_FAILED.bat</div>
+      <div class="note note-green"><strong>License expired:</strong> Dashboard → License → Renew License → enter payment details</div>
+    </div>
+
+    <div class="section">
+      <div class="sec-lbl">📋 Excel File Format</div>
+      <div class="badge-row">
+        <span class="badge badge-blue">student_name</span>
+        <span class="badge badge-blue">phone_number</span>
+        <span class="badge badge-blue">fee_amount</span>
+        <span class="badge badge-green">class (optional)</span>
+        <span class="badge badge-green">roll_no (optional)</span>
+      </div>
+      <div class="note note-amber" style="margin-top:2mm;"><strong>Phone format:</strong> +923001234567 or 03001234567 — no dashes or spaces</div>
+    </div>
+
+  </div>
+  <div class="card-foot">
+    <div class="contact-row">
+      <div class="contact-item"><div class="lbl">WhatsApp Support</div><div class="val">0345-9839105</div></div>
+      <div class="contact-item"><div class="lbl">Email</div><div class="val">engrimranmanik27@gmail.com</div></div>
+      <div class="contact-item"><div class="lbl">Response</div><div class="val">&lt; 1 Hour</div></div>
+    </div>
+  </div>
+</div>
+</body>
+</html>

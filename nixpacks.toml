@@ -1,0 +1,8 @@
+[phases.setup]
+nixPkgs = ["python311", "gcc"]
+
+[phases.install]
+cmds = ["pip install -r USB_INSTALL_PACKAGE/App/requirements.txt"]
+
+[start]
+cmd = "cd USB_INSTALL_PACKAGE/App && gunicorn \"dashboard.app:app\" --bind 0.0.0.0:$PORT --workers 1 --threads 2 --timeout 120"
