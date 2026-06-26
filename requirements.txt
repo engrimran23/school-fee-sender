@@ -1,0 +1,6 @@
+# License Server dependencies (separate from the school app)
+Flask>=3.0.0
+SQLAlchemy>=2.0.0
+psycopg2-binary>=2.9.0     # PostgreSQL driver (production)
+cryptography>=42.0.0       # Ed25519 response signing (fake-server protection)
+gunicorn>=21.0.0           # production web server on Render

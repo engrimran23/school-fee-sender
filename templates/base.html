@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}Fee Sender{% endblock %}</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { font-family: system-ui, Arial, sans-serif; background: #0f172a;
+           color: #e2e8f0; margin: 0; }
+    .wrap { max-width: 440px; margin: 6vh auto; padding: 0 16px; }
+    .card { background: #1e293b; border: 1px solid #334155; border-radius: 14px;
+            padding: 28px; }
+    h1 { font-size: 22px; margin: 0 0 6px; }
+    p.sub { color: #94a3b8; margin: 0 0 22px; font-size: 14px; }
+    label { display: block; font-size: 13px; margin: 14px 0 6px; color: #cbd5e1; }
+    input { width: 100%; padding: 11px 12px; border-radius: 8px;
+            border: 1px solid #475569; background: #0f172a; color: #e2e8f0;
+            font-size: 15px; }
+    button { width: 100%; margin-top: 20px; padding: 12px; border: 0;
+             border-radius: 8px; background: #22c55e; color: #06240f;
+             font-weight: 700; font-size: 15px; cursor: pointer; }
+    a { color: #38bdf8; text-decoration: none; }
+    .row { text-align: center; margin-top: 16px; font-size: 14px; color: #94a3b8; }
+    .flash { background: #422006; border: 1px solid #a16207; color: #fde68a;
+             padding: 10px 12px; border-radius: 8px; margin-bottom: 16px;
+             font-size: 14px; }
+    .pill { display: inline-block; padding: 4px 10px; border-radius: 999px;
+            font-size: 12px; font-weight: 700; }
+    .ok { background: #064e3b; color: #6ee7b7; }
+    .warn { background: #422006; color: #fcd34d; }
+    .bad { background: #450a0a; color: #fca5a5; }
+    .stat { background: #0f172a; border: 1px solid #334155; border-radius: 10px;
+            padding: 14px; margin: 10px 0; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      {% with messages = get_flashed_messages() %}
+        {% for m in messages %}<div class="flash">{{ m }}</div>{% endfor %}
+      {% endwith %}
+      {% block content %}{% endblock %}
+    </div>
+  </div>
+</body>
+</html>

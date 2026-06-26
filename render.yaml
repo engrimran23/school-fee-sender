@@ -1,0 +1,19 @@
+# Optional Render Blueprint — lets you deploy by pointing Render at this repo.
+# NOTE: the free database below is for TESTING ONLY (Render deletes free DB data
+# after 90 days). For production, replace it with a persistent/paid database and
+# set DATABASE_URL accordingly.
+services:
+  - type: web
+    name: feesender-license
+    runtime: python
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn app:app --workers 2 --timeout 60
+    envVars:
+      - key: SECRET_KEY
+        generateValue: true
+      - key: SIGNING_PRIVATE_KEY_B64
+        sync: false        # paste your private key in the Render dashboard
+      - key: TRIAL_LIMIT
+        value: "3"
+      - key: DATABASE_URL
+        sync: false        # set to your persistent Postgres URL

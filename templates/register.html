@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Register{% endblock %}
+{% block content %}
+  <h1>Create your account</h1>
+  <p class="sub">Use your school email.</p>
+  <form method="post">
+    <label>School name</label>
+    <input name="school_name" placeholder="e.g. City Grammar School">
+    <label>Email</label>
+    <input name="email" type="email" required placeholder="you@school.com">
+    <label>Password</label>
+    <input name="password" type="password" required placeholder="Choose a password">
+    <button type="submit">Register</button>
+  </form>
+  <div class="row">Already registered?
+    <a href="{{ url_for('web_login') }}">Log in</a></div>
+{% endblock %}

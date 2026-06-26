@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Fee Sender — Welcome{% endblock %}
+{% block content %}
+  <h1>School Fee Sender</h1>
+  <p class="sub">Send fee challans to parents on WhatsApp. Register, try 3 free,
+     then activate your license.</p>
+  <a href="{{ url_for('web_register') }}"><button>Create an account</button></a>
+  <div class="row">Already registered?
+    <a href="{{ url_for('web_login') }}">Log in</a></div>
+{% endblock %}

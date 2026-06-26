@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+  <h1>Hello{% if school.school_name %}, {{ school.school_name }}{% endif %}</h1>
+  <p class="sub">{{ school.email }}</p>
+
+  <div class="stat">
+    Status:
+    {% if status.licensed %}
+      <span class="pill ok">LICENSED</span>
+      {% if status.license_expiry %}<br><small>Valid until
+        {{ status.license_expiry[:10] }}</small>{% endif %}
+    {% elif status.trial_remaining > 0 %}
+      <span class="pill warn">TRIAL</span>
+      <br><small>{{ status.trial_remaining }} of {{ status.trial_limit }}
+        free messages left</small>
+    {% else %}
+      <span class="pill bad">LOCKED</span>
+      <br><small>Trial finished — enter a license to continue</small>
+    {% endif %}
+  </div>
+
+  <form method="post">
+    <label>Activate a license key</label>
+    <input name="license_key" placeholder="PTM-XXXX-XXXX-XXXX-XXXX">
+    <button type="submit">Activate</button>
+  </form>
+
+  <div class="stat" style="margin-top:18px">
+    <strong>Next:</strong> download the Fee Sender app to manage students and
+    send vouchers. <em>(coming in Phase 2)</em>
+  </div>
+
+  <div class="row"><a href="{{ url_for('web_logout') }}">Log out</a></div>
+{% endblock %}
