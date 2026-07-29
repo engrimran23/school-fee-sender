@@ -3,14 +3,14 @@ School Fee Sender — Web Dashboard
 Run: python dashboard/app.py
 Open: http://localhost:5000
 """
-import sys, os, uuid as _uuid, json, threading, time
+import sys, os, uuid as _uuid, json, threading, time, hashlib
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from flask import Flask, render_template, request, redirect, url_for, flash, send_file, jsonify, Response
+from flask import Flask, render_template, request, redirect, url_for, flash, send_file, jsonify, Response, session
+from functools import wraps
 from pathlib import Path
 from datetime import datetime
-from sqlalchemy import text
-import shutil, io
+import sqlite3, shutil, io
 
 from config.settings import settings
 from core.school_profile import SchoolProfile
@@ -22,6 +22,37 @@ from database.db_manager import DatabaseManager
 
 app = Flask(__name__)
 app.secret_key = os.getenv('DASHBOARD_SECRET', 'school-fee-dashboard-2026')
+app.config['TEMPLATES_AUTO_RELOAD'] = True
+
+# ── Owner admin PIN protection ─────────────────────────────────────────────────
+
+def _check_admin_pin(pin):
+    correct = os.getenv('ADMIN_PIN', '1234')
+    return hashlib.sha256(pin.encode()).hexdigest() == hashlib.sha256(correct.encode()).hexdigest()
+
+def admin_required(f):
+    @wraps(f)
+    def decorated(*args, **kwargs):
+        if not session.get('is_admin'):
+            return redirect(url_for('admin_login', next=request.path))
+        return f(*args, **kwargs)
+    return decorated
+
+@app.route('/admin/login', methods=['GET', 'POST'])
+def admin_login():
+    if request.method == 'POST':
+        pin = request.form.get('pin', '')
+        if _check_admin_pin(pin):
+            session['is_admin'] = True
+            return redirect(request.args.get('next') or url_for('admin_page'))
+        flash('Incorrect PIN. Try again.', 'danger')
+    return render_template('admin_login.html')
+
+@app.route('/admin/logout', methods=['POST'])
+def admin_logout():
+    session.pop('is_admin', None)
+    flash('Logged out of owner panel.', 'info')
+    return redirect(url_for('index'))
 
 # ── License info helper ───────────────────────────────────────────────────────
 
@@ -72,16 +103,374 @@ def license_info():
 def inject_license():
     return {'license': license_info()}
 
-_APP_DIR    = Path(__file__).resolve().parent.parent
-SCHOOLS_DIR = Path(os.environ.get('SCHOOLS_DATA_DIR', str(_APP_DIR / 'schools')))
-UPLOAD_DIR  = _APP_DIR / 'data' / 'input'
-TEMP_DIR    = _APP_DIR / 'data' / 'input' / '.tmp'
+SCHOOLS_DIR = Path('schools')
+UPLOAD_DIR  = Path('data/input')
+TEMP_DIR    = Path('data/input/.tmp')
 UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 TEMP_DIR.mkdir(parents=True, exist_ok=True)
 
+# ── Reminder helpers ──────────────────────────────────────────────────────────
+
+REMINDERS_FILE = Path('data/reminder_settings.json')
+_reminder_lock = threading.Lock()
+
+_DEFAULT_REMINDERS = {
+    'enabled': True,
+    '3day': {
+        'enabled': True,
+        'message': 'Dear Parent, fee challan for {student_name} (Class {class}) is due on {due_date}. Outstanding amount: Rs. {amount}. Please pay on time to avoid late fee.'
+    },
+    'due': {
+        'enabled': True,
+        'message': 'Dear Parent, fee challan for {student_name} (Class {class}) is DUE TODAY ({due_date}). Outstanding: Rs. {amount}. Please pay today to avoid late fee.'
+    },
+    'overdue': {
+        'enabled': True,
+        'message': 'Dear Parent, fee challan for {student_name} (Class {class}) is OVERDUE since {due_date}. Outstanding: Rs. {amount}. Please pay immediately to avoid further penalty.'
+    }
+}
+
+def _load_reminder_settings():
+    if REMINDERS_FILE.exists():
+        try:
+            return json.loads(REMINDERS_FILE.read_text(encoding='utf-8'))
+        except Exception:
+            pass
+    return _DEFAULT_REMINDERS.copy()
+
+def _save_reminder_settings(s):
+    REMINDERS_FILE.parent.mkdir(parents=True, exist_ok=True)
+    REMINDERS_FILE.write_text(json.dumps(s, indent=2), encoding='utf-8')
+
+def _format_reminder_msg(template, student, fee_record):
+    return template.format(
+        student_name=student.name,
+        **{'class': student.class_name},
+        due_date=fee_record.due_date.strftime('%d-%b-%Y') if fee_record.due_date else '—',
+        amount=f"{fee_record.outstanding_balance:,.0f}",
+    )
+
+def _reminder_loop():
+    """Background thread — checks every hour for reminders to send."""
+    import sqlite3 as _sq
+    from datetime import date, timedelta
+    time.sleep(300)   # Wait 5 min after startup before first check
+    while True:
+        try:
+            settings_r = _load_reminder_settings()
+            if not settings_r.get('enabled'):
+                time.sleep(3600)
+                continue
+
+            db_url  = settings.DATABASE_URL.replace('sqlite:///', '')
+            if not os.path.isabs(db_url):
+                db_url = str(settings.BASE_DIR / db_url)
+
+            conn = _sq.connect(db_url)
+            today = date.today()
+            in3   = today + timedelta(days=3)
+
+            # Fetch unpaid fee records with student phone
+            rows = conn.execute("""
+                SELECT f.id, f.student_id, f.outstanding_balance, f.due_date,
+                       s.name, s.class_name, s.parent_phone
+                FROM fee_records f
+                JOIN students s ON s.id = f.student_id
+                WHERE f.status != 'paid' AND f.outstanding_balance > 0
+            """).fetchall()
+
+            # Already sent reminders
+            sent = set(conn.execute(
+                "SELECT fee_record_id || '|' || reminder_type FROM reminder_logs WHERE status='sent'"
+            ).fetchall())
+            sent = {r[0] for r in sent}
+            conn.close()
+
+            client = None  # shared singleton, fetched lazily via get_wa_client()
+
+            for (fid, sid, balance, due_str, sname, sclass, phone) in rows:
+                if not due_str:
+                    continue
+                try:
+                    due = date.fromisoformat(due_str[:10])
+                except Exception:
+                    continue
+                days_left = (due - today).days
+
+                to_send = []
+                if days_left == 3 and settings_r.get('3day', {}).get('enabled') and f"{fid}|3day" not in sent:
+                    to_send.append(('3day', settings_r['3day']['message']))
+                if days_left == 0 and settings_r.get('due', {}).get('enabled') and f"{fid}|due" not in sent:
+                    to_send.append(('due', settings_r['due']['message']))
+                if days_left < 0 and settings_r.get('overdue', {}).get('enabled') and f"{fid}|overdue" not in sent:
+                    to_send.append(('overdue', settings_r['overdue']['message']))
+
+                for (rtype, template) in to_send:
+                    msg = template.format(
+                        student_name=sname,
+                        **{'class': sclass},
+                        due_date=due.strftime('%d-%b-%Y'),
+                        amount=f"{balance:,.0f}",
+                    )
+                    status = 'failed'
+                    try:
+                        if client is None:
+                            # Reuse the app-wide shared Chrome/WhatsApp session
+                            # instead of spawning a second client on the same
+                            # profile dir — two clients on one profile caused the
+                            # lock conflicts that broke both reminders and the
+                            # admin reconnect.
+                            client = get_wa_client()
+                        # retry_with_backoff validates the session before each
+                        # send and auto-recovers (re-launch Chrome + restore the
+                        # saved session) if the browser was closed/crashed
+                        # mid-batch — so one dead browser no longer fails every
+                        # remaining parent in the run.
+                        result = client.retry_with_backoff(phone, message=msg)
+                        status = 'sent' if result.get('success') else 'failed'
+                    except Exception:
+                        status = 'failed'
+
+                    # Log to DB
+                    try:
+                        conn2 = _sq.connect(db_url)
+                        conn2.execute(
+                            "INSERT OR IGNORE INTO reminder_logs (student_id, fee_record_id, reminder_type, phone_number, status, sent_at) VALUES (?,?,?,?,?,?)",
+                            (sid, fid, rtype, phone, status, datetime.now().isoformat())
+                        )
+                        conn2.commit()
+                        conn2.close()
+                    except Exception:
+                        pass
+
+            # NOTE: do NOT close the client here — it is the app-wide shared
+            # singleton (get_wa_client) reused by every other send path. Closing
+            # it would tear down the live WhatsApp session for the whole app.
+
+        except Exception:
+            pass
+        time.sleep(3600)   # Check every hour
+
+threading.Thread(target=_reminder_loop, daemon=True).start()
+
+# ── License Expiry Alert ───────────────────────────────────────────────────────
+
+_LICENSE_ALERTS_FILE = Path('data/license_alerts.json')
+
+def _load_license_alerts():
+    if _LICENSE_ALERTS_FILE.exists():
+        try:
+            return json.loads(_LICENSE_ALERTS_FILE.read_text(encoding='utf-8'))
+        except Exception:
+            pass
+    return {}
+
+def _save_license_alerts(data):
+    _LICENSE_ALERTS_FILE.parent.mkdir(parents=True, exist_ok=True)
+    _LICENSE_ALERTS_FILE.write_text(json.dumps(data, indent=2), encoding='utf-8')
+
+def _license_alert_loop():
+    """Background thread — checks license expiry daily and sends WhatsApp alerts."""
+    from datetime import date
+    time.sleep(120)   # wait 2 minutes after startup
+    while True:
+        try:
+            lc = license_info()
+            if lc.get('status') not in ('active',):
+                time.sleep(86400)
+                continue
+
+            days_left = lc.get('days_left')
+            if days_left is None:
+                time.sleep(86400)
+                continue
+
+            expiry_date  = lc.get('expiry_date', '')
+            school_name  = lc.get('school_name', 'School')
+            admin_phone  = lc.get('admin_phone', '')
+            owner_phone  = lc.get('support_phone', '') or admin_phone
+            bank_name    = lc.get('bank_name', '')
+            account_num  = lc.get('account_number', '')
+            account_title= lc.get('account_title', '')
+            iban         = lc.get('iban', '')
+            monthly_price= lc.get('monthly_price', '5000')
+            yearly_price = lc.get('yearly_price', '50000')
+
+            today_str = date.today().isoformat()
+            alerts    = _load_license_alerts()
+
+            # Alert at 7, 3, 1 days before expiry
+            for threshold in [7, 3, 1]:
+                if days_left <= threshold:
+                    alert_key = f"{expiry_date}|{threshold}day"
+                    if alert_key not in alerts:
+                        # Message to SCHOOL
+                        school_msg = (
+                            f"*Fee Sender — License Expiry Alert*\n\n"
+                            f"Dear {school_name},\n\n"
+                            f"Your license expires in *{days_left} day(s)* on *{expiry_date}*.\n\n"
+                            f"To renew and continue sending fee challans:\n"
+                            f"*Payment Details:*\n"
+                            f"Bank       : {bank_name}\n"
+                            f"Account No : {account_num}\n"
+                            f"Title      : {account_title}\n"
+                            f"IBAN       : {iban}\n\n"
+                            f"Monthly : Rs. {monthly_price}\n"
+                            f"Yearly  : Rs. {yearly_price}\n\n"
+                            f"After payment send screenshot to: {owner_phone}\n"
+                            f"Your license will be renewed within 24 hours."
+                        )
+                        # Message to OWNER
+                        owner_msg = (
+                            f"*License Expiry Alert — Action Required*\n\n"
+                            f"School  : {school_name}\n"
+                            f"Expires : {expiry_date} (*{days_left} day(s) left*)\n\n"
+                            f"Contact school to collect renewal payment.\n"
+                            f"Admin Phone: {admin_phone}"
+                        )
+
+                        try:
+                            client = get_wa_client()
+                            # Send to school
+                            if admin_phone:
+                                client.send_text_message(admin_phone, school_msg)
+                            # Send to owner (if different number)
+                            if owner_phone and owner_phone != admin_phone:
+                                client.send_text_message(owner_phone, owner_msg)
+                        except Exception:
+                            pass
+
+                        # Mark alert as sent
+                        alerts[alert_key] = today_str
+                        _save_license_alerts(alerts)
+                        break   # Only send one alert per day
+
+            # Also alert when already expired
+            if days_left < 0:
+                alert_key = f"{expiry_date}|expired"
+                if alert_key not in alerts:
+                    expired_msg = (
+                        f"*Fee Sender — License EXPIRED*\n\n"
+                        f"Dear {school_name},\n\n"
+                        f"Your license expired on *{expiry_date}*.\n"
+                        f"Fee challan sending is now *disabled*.\n\n"
+                        f"To renew immediately:\n"
+                        f"Bank       : {bank_name}\n"
+                        f"Account No : {account_num}\n"
+                        f"Title      : {account_title}\n"
+                        f"Monthly : Rs. {monthly_price} | Yearly : Rs. {yearly_price}\n\n"
+                        f"Send payment screenshot to {owner_phone} for instant renewal."
+                    )
+                    try:
+                        client = get_wa_client()
+                        if admin_phone:
+                            client.send_text_message(admin_phone, expired_msg)
+                        if owner_phone and owner_phone != admin_phone:
+                            owner_expired = (
+                                f"*LICENSE EXPIRED — {school_name}*\n"
+                                f"Expired: {expiry_date}\n"
+                                f"Admin: {admin_phone}\n"
+                                f"Collect payment and renew immediately."
+                            )
+                            client.send_text_message(owner_phone, owner_expired)
+                    except Exception:
+                        pass
+                    alerts[alert_key] = today_str
+                    _save_license_alerts(alerts)
+
+        except Exception:
+            pass
+
+        time.sleep(86400)   # check once every 24 hours
+
+threading.Thread(target=_license_alert_loop, daemon=True).start()
+
+# ── Persistent WhatsApp Client ────────────────────────────────────────────────
+# One Chrome instance shared across all sends — no restart between students.
+
+_wa_client      = None
+_wa_client_lock = threading.Lock()
+
+def get_wa_client():
+    """Return the shared WhatsApp client, initialising it if needed."""
+    global _wa_client
+    from core.whatsapp_web_client import WhatsAppWebClient
+    with _wa_client_lock:
+        if _wa_client is None:
+            _wa_client = WhatsAppWebClient(visible=False)
+            _wa_client._persistent = True   # prevents SchoolFeeSender from closing it
+
+        # Login if not already logged in
+        if not _wa_client.is_logged_in:
+            if not _wa_client.login():
+                raise RuntimeError(
+                    'WhatsApp login failed. Run LOGIN_WHATSAPP.bat to re-scan QR code.'
+                )
+        return _wa_client
+
+def release_wa_client():
+    """Close and discard the shared client (call on unrecoverable errors)."""
+    global _wa_client
+    with _wa_client_lock:
+        if _wa_client:
+            try:
+                _wa_client.close()
+            except Exception:
+                pass
+        _wa_client = None
+
+def _send_owner_report(stats, dry_run=False):
+    """Send a WhatsApp summary report to the owner after every batch send."""
+    try:
+        lc = license_info()
+        owner_phone = lc.get('support_phone') or lc.get('admin_phone', '')
+        if not owner_phone:
+            return
+
+        school_name = lc.get('school_name', 'School')
+        now = datetime.now().strftime('%d-%b-%Y %I:%M %p')
+        file_name = stats.get('file_name', '')
+
+        if stats.get('status') == 'error':
+            msg = (
+                f"*Fee Sender — Send FAILED*\n"
+                f"School : {school_name}\n"
+                f"File   : {file_name}\n"
+                f"Time   : {now}\n"
+                f"Error  : {stats.get('error', 'Unknown error')}\n"
+                f"*Action required: check dashboard history.*"
+            )
+        else:
+            mode   = '[DRY RUN] ' if dry_run else ''
+            sent   = stats.get('sent', 0)
+            failed = stats.get('failed', 0)
+            skip_p = stats.get('skipped_paid', 0)
+            skip_d = stats.get('skipped_dup', 0)
+            total  = stats.get('total', 0)
+
+            status_icon = '✅' if failed == 0 else '⚠️'
+            msg = (
+                f"*{mode}Fee Sender Report {status_icon}*\n"
+                f"School  : {school_name}\n"
+                f"File    : {file_name}\n"
+                f"Time    : {now}\n"
+                f"─────────────────\n"
+                f"Total   : {total} students\n"
+                f"Sent ✓  : {sent}\n"
+                f"Failed ✗: {failed}\n"
+                f"Skipped : {skip_p} (paid) | {skip_d} (duplicate)\n"
+                f"─────────────────\n"
+                f"{'All challans sent successfully!' if failed == 0 else f'{failed} challan(s) failed — check History to retry.'}"
+            )
+
+        client = get_wa_client()
+        client.send_text_message(owner_phone, msg)
+    except Exception:
+        pass   # Never block the send process due to report failure
+
 # ── Scheduler helpers ─────────────────────────────────────────────────────────
 
-SCHEDULES_FILE = _APP_DIR / 'data' / 'schedules.json'
+SCHEDULES_FILE = Path('data/schedules.json')
 _sched_lock    = threading.Lock()
 
 def _load_schedules():
@@ -178,8 +567,10 @@ settings.create_directories()
 # ── Helpers ───────────────────────────────────────────────────────────────────
 
 def get_db():
-    from database.models import get_engine
-    return get_engine().connect()
+    db_url = settings.DATABASE_URL.replace('sqlite:///', '')
+    if not os.path.isabs(db_url):
+        db_url = str(settings.BASE_DIR / db_url)
+    return sqlite3.connect(db_url)
 
 def all_schools():
     profiles = SchoolProfile.load_all(str(SCHOOLS_DIR))
@@ -193,22 +584,20 @@ def all_schools():
 def db_stats():
     conn = get_db()
     now = datetime.now()
-    month_start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
-    month_end = month_start.replace(month=now.month % 12 + 1, year=now.year + (1 if now.month == 12 else 0))
     stats = {}
-    stats['total_students'] = conn.execute(text("SELECT COUNT(*) FROM students")).fetchone()[0]
+    stats['total_students'] = conn.execute("SELECT COUNT(*) FROM students").fetchone()[0]
     stats['sent_this_month'] = conn.execute(
-        text("SELECT COUNT(*) FROM sent_messages WHERE status='sent' AND created_at >= :s AND created_at < :e"),
-        {"s": month_start, "e": month_end}
+        "SELECT COUNT(*) FROM sent_messages WHERE status='sent' AND strftime('%Y-%m',created_at)=?",
+        (now.strftime('%Y-%m'),)
     ).fetchone()[0]
     stats['failed_total'] = conn.execute(
-        text("SELECT COUNT(*) FROM sent_messages WHERE status='failed'")
+        "SELECT COUNT(*) FROM sent_messages WHERE status='failed'"
     ).fetchone()[0]
     stats['total_fees'] = conn.execute(
-        text("SELECT COALESCE(SUM(total_amount),0) FROM fee_records")
+        "SELECT COALESCE(SUM(total_amount),0) FROM fee_records"
     ).fetchone()[0]
     stats['pending_fees'] = conn.execute(
-        text("SELECT COALESCE(SUM(outstanding_balance),0) FROM fee_records WHERE status!='paid'")
+        "SELECT COALESCE(SUM(outstanding_balance),0) FROM fee_records WHERE status!='paid'"
     ).fetchone()[0]
     conn.close()
     return stats
@@ -218,6 +607,18 @@ def db_stats():
 @app.route('/')
 def index():
     return render_template('index.html', stats=db_stats(), schools=all_schools())
+
+@app.route('/mobile')
+def mobile_dashboard():
+    return render_template('mobile_index.html', stats=db_stats(), schools=all_schools())
+
+@app.route('/app')
+def app_dashboard():
+    return render_template('app_index.html', stats=db_stats(), schools=all_schools())
+
+@app.route('/install')
+def install_page():
+    return render_template('install.html')
 
 @app.route('/license')
 def license_page():
@@ -577,7 +978,7 @@ def school_preview(sid):
 @app.route('/students')
 def students():
     conn = get_db()
-    rows = conn.execute(text("""
+    rows = conn.execute("""
         SELECT s.id, s.name, s.class_name, s.roll_number, s.parent_phone,
                COALESCE(f.outstanding_balance,0) as balance,
                COALESCE(f.status,'—') as fee_status,
@@ -585,7 +986,7 @@ def students():
         FROM students s
         LEFT JOIN fee_records f ON f.student_id=s.id
         ORDER BY s.class_name, s.name
-    """)).fetchall()
+    """).fetchall()
     conn.close()
     return render_template('students.html', students=rows, schools=all_schools())
 
@@ -600,18 +1001,26 @@ def student_add():
                 roll_number=request.form['roll_number'],
                 parent_phone=request.form['parent_phone'],
             )
-            # Optionally add fee record
-            if request.form.get('total_amount'):
-                from core.file_parser import FileParser
+            # Add fee record if any fee info provided
+            tuition   = float(request.form.get('tuition_fee')   or 0)
+            transport = float(request.form.get('transport_fee') or 0)
+            other     = float(request.form.get('other_fees')    or 0)
+            total     = float(request.form.get('total_amount')  or 0)
+            due_str   = request.form.get('due_date', '').strip()
+            # Auto-calculate total if not entered but breakdown exists
+            if not total and (tuition + transport + other) > 0:
+                total = tuition + transport + other
+            if total > 0 and due_str:
                 student = db.get_student_by_roll(request.form['roll_number'])
-                due = datetime.strptime(request.form['due_date'], '%Y-%m-%d')
+                due = datetime.strptime(due_str, '%Y-%m-%d')
+                outstanding = float(request.form.get('outstanding_balance') or total)
                 db.create_fee_record(
                     student_id=student.id,
-                    tuition_fee=float(request.form.get('tuition_fee') or 0),
-                    transport_fee=float(request.form.get('transport_fee') or 0),
-                    other_fees=float(request.form.get('other_fees') or 0),
-                    total_amount=float(request.form['total_amount']),
-                    outstanding_balance=float(request.form.get('outstanding_balance') or request.form['total_amount']),
+                    tuition_fee=tuition,
+                    transport_fee=transport,
+                    other_fees=other,
+                    total_amount=total,
+                    outstanding_balance=outstanding,
                     due_date=due, month=due.month, year=due.year,
                 )
             flash(f"Student {request.form['name']} added.", 'success')
@@ -625,7 +1034,7 @@ def student_add():
 @app.route('/students/<int:sid>/edit', methods=['GET', 'POST'])
 def student_edit(sid):
     conn = get_db()
-    row = conn.execute(text("SELECT * FROM students WHERE id=:id"), {"id": sid}).fetchone()
+    row = conn.execute("SELECT * FROM students WHERE id=?", (sid,)).fetchone()
     conn.close()
     if not row:
         flash('Student not found.', 'danger')
@@ -633,14 +1042,14 @@ def student_edit(sid):
 
     if request.method == 'POST':
         conn = get_db()
-        conn.execute(text("""
-            UPDATE students SET name=:name,class_name=:cls,roll_number=:roll,parent_phone=:phone,updated_at=:updated
-            WHERE id=:id
-        """), {
-            "name": request.form['name'], "cls": request.form['class_name'],
-            "roll": request.form['roll_number'], "phone": request.form['parent_phone'],
-            "updated": datetime.now().isoformat(), "id": sid
-        })
+        conn.execute("""
+            UPDATE students SET name=?,class_name=?,roll_number=?,parent_phone=?,updated_at=?
+            WHERE id=?
+        """, (
+            request.form['name'], request.form['class_name'],
+            request.form['roll_number'], request.form['parent_phone'],
+            datetime.now().isoformat(), sid
+        ))
         conn.commit(); conn.close()
         flash('Student updated.', 'success')
         return redirect(url_for('students'))
@@ -652,10 +1061,10 @@ def student_edit(sid):
 @app.route('/students/<int:sid>/delete', methods=['POST'])
 def student_delete(sid):
     conn = get_db()
-    conn.execute(text('DELETE FROM payment_history WHERE student_id=:id'), {"id": sid})
-    conn.execute(text('DELETE FROM sent_messages WHERE student_id=:id'), {"id": sid})
-    conn.execute(text('DELETE FROM fee_records WHERE student_id=:id'), {"id": sid})
-    conn.execute(text('DELETE FROM students WHERE id=:id'), {"id": sid})
+    conn.execute('DELETE FROM payment_history WHERE student_id=?', (sid,))
+    conn.execute('DELETE FROM sent_messages WHERE student_id=?', (sid,))
+    conn.execute('DELETE FROM fee_records WHERE student_id=?', (sid,))
+    conn.execute('DELETE FROM students WHERE id=?', (sid,))
     conn.commit(); conn.close()
     flash('Student deleted.', 'success')
     return redirect(url_for('students'))
@@ -668,10 +1077,10 @@ def students_delete_selected():
         return redirect(url_for('students'))
     conn = get_db()
     for sid in ids:
-        conn.execute(text('DELETE FROM payment_history WHERE student_id=:id'), {"id": sid})
-        conn.execute(text('DELETE FROM sent_messages WHERE student_id=:id'), {"id": sid})
-        conn.execute(text('DELETE FROM fee_records WHERE student_id=:id'), {"id": sid})
-        conn.execute(text('DELETE FROM students WHERE id=:id'), {"id": sid})
+        conn.execute('DELETE FROM payment_history WHERE student_id=?', (sid,))
+        conn.execute('DELETE FROM sent_messages WHERE student_id=?', (sid,))
+        conn.execute('DELETE FROM fee_records WHERE student_id=?', (sid,))
+        conn.execute('DELETE FROM students WHERE id=?', (sid,))
     conn.commit(); conn.close()
     flash(f'{len(ids)} student(s) deleted.', 'success')
     return redirect(url_for('students'))
@@ -679,13 +1088,257 @@ def students_delete_selected():
 @app.route('/students/delete-all', methods=['POST'])
 def students_delete_all():
     conn = get_db()
-    conn.execute(text('DELETE FROM payment_history'))
-    conn.execute(text('DELETE FROM sent_messages'))
-    conn.execute(text('DELETE FROM fee_records'))
-    conn.execute(text('DELETE FROM students'))
+    conn.execute('DELETE FROM payment_history')
+    conn.execute('DELETE FROM sent_messages')
+    conn.execute('DELETE FROM fee_records')
+    conn.execute('DELETE FROM students')
     conn.commit(); conn.close()
     flash('All student data cleared.', 'success')
     return redirect(url_for('students'))
+
+@app.route('/students/<int:sid>/add-fee', methods=['GET', 'POST'])
+def student_add_fee(sid):
+    """Add or update fee record for an existing student."""
+    conn = get_db()
+    row = conn.execute("SELECT id,name,class_name,roll_number,parent_phone FROM students WHERE id=?",
+                       (sid,)).fetchone()
+    conn.close()
+    if not row:
+        flash('Student not found.', 'danger')
+        return redirect(url_for('students'))
+
+    student = dict(zip(['id','name','class_name','roll_number','parent_phone'], row))
+
+    if request.method == 'POST':
+        db = DatabaseManager()
+        try:
+            tuition   = float(request.form.get('tuition_fee')   or 0)
+            transport = float(request.form.get('transport_fee') or 0)
+            other     = float(request.form.get('other_fees')    or 0)
+            total     = float(request.form.get('total_amount')  or 0)
+            outstanding = float(request.form.get('outstanding_balance') or total)
+            due_str   = request.form.get('due_date', '').strip()
+
+            if not total:
+                total = tuition + transport + other
+            if not outstanding:
+                outstanding = total
+
+            due = datetime.strptime(due_str, '%Y-%m-%d')
+            db.create_fee_record(
+                student_id=sid,
+                tuition_fee=tuition, transport_fee=transport,
+                other_fees=other, total_amount=total,
+                outstanding_balance=outstanding,
+                due_date=due, month=due.month, year=due.year,
+            )
+            flash(f'Fee record added for {student["name"]}.', 'success')
+            return redirect(url_for('students'))
+        except Exception as e:
+            flash(f'Error: {e}', 'danger')
+        finally:
+            db.close()
+
+    return render_template('student_add_fee.html', student=student,
+                           now=datetime.now().strftime('%Y-%m-%d'))
+
+
+@app.route('/students/<int:sid>/send-challan', methods=['GET', 'POST'])
+def student_send_challan(sid):
+    """Preview then send challan to a single student."""
+    conn = get_db()
+    row = conn.execute("""
+        SELECT s.id, s.name, s.class_name, s.roll_number, s.parent_phone,
+               f.id, f.tuition_fee, f.transport_fee, f.other_fees,
+               f.total_amount, f.outstanding_balance, f.due_date, f.late_fee
+        FROM students s
+        LEFT JOIN fee_records f ON f.student_id = s.id
+        WHERE s.id = ?
+        ORDER BY f.due_date DESC LIMIT 1
+    """, (sid,)).fetchone()
+    conn.close()
+
+    if not row:
+        flash('Student not found.', 'danger')
+        return redirect(url_for('students'))
+
+    (stud_id, name, class_name, roll, phone,
+     fee_id, tuition, transport, other,
+     total, balance, due_date_str, late_fee) = row
+
+    if not fee_id:
+        flash(f'No fee record found for {name}. Add a fee record first.', 'warning')
+        return redirect(url_for('students'))
+
+    if not balance or balance <= 0:
+        flash(f'{name} has already paid — no challan needed.', 'info')
+        return redirect(url_for('students'))
+
+    # Parse due date
+    try:
+        due_date = datetime.strptime(due_date_str[:10], '%Y-%m-%d') if due_date_str and due_date_str != 'None' else datetime.now()
+    except Exception:
+        due_date = datetime.now()
+
+    record = {
+        'student_name':        name,
+        'class':               class_name,
+        'roll_number':         roll,
+        'parent_phone':        phone,
+        'tuition_fee':         tuition   or 0.0,
+        'transport_fee':       transport or 0.0,
+        'other_fees':          other     or 0.0,
+        'total_amount':        total     or 0.0,
+        'outstanding_balance': balance   or 0.0,
+        'due_date':            due_date,
+        'late_fee':            late_fee  or 0.0,
+        'last_payment_amount': 0.0,
+        'last_payment_date':   None,
+    }
+
+    # GET → show preview
+    if request.method == 'GET':
+        profiles = all_schools()
+        profile  = list(profiles.values())[0] if profiles else None
+        return render_template('student_send_preview.html',
+                               student_id=sid, record=record, profile=profile)
+
+    # POST → confirmed, run send job
+    profiles = all_schools()
+    profile  = list(profiles.values())[0] if profiles else None
+
+    job_id = str(_uuid.uuid4())[:8]
+    with _jobs_lock:
+        _send_jobs[job_id] = {
+            'status':       'running',
+            'progress':     0,
+            'total':        1,
+            'current_name': name,
+            'current_idx':  0,
+            'sent':         0,
+            'failed':       0,
+            'skipped_paid': 0,
+            'skipped_dup':  0,
+            'error':        None,
+            'dry_run':      False,
+            'file_name':    f'Single: {name}',
+        }
+
+    def _run():
+        from database.db_manager import DatabaseManager
+        original_init = ChallanGenerator.__init__
+        def patched(self, format_type='pdf', school_profile=None):
+            original_init(self, format_type=format_type, school_profile=profile)
+        ChallanGenerator.__init__ = patched
+        try:
+            # Generate PDF
+            gen = ChallanGenerator(format_type='pdf', school_profile=profile)
+            challan_id, pdf_path = gen.generate_challan(record)
+
+            with _jobs_lock:
+                _send_jobs[job_id]['current_idx'] = 1
+                _send_jobs[job_id]['progress']    = 40
+
+            # Use persistent client — no Chrome restart
+            client = get_wa_client()
+            result = client.retry_with_backoff(
+                phone_number=phone,
+                message=f'Fee Challan for {name}',
+                pdf_path=pdf_path,
+                max_retries=3
+            )
+
+            # If send failed due to session issue, release and let user know
+            if not result.get('success') and 'session' in str(result.get('error', '')).lower():
+                release_wa_client()
+
+            status = 'sent' if result.get('success') else 'failed'
+            db = DatabaseManager()
+            db.log_sent_message(
+                student_id=stud_id, fee_record_id=fee_id,
+                challan_id=challan_id, phone_number=phone,
+                message_content=f'PDF: {pdf_path}', status=status
+            )
+            if status == 'sent':
+                db.update_message_status(challan_id=challan_id, status='sent')
+            else:
+                db.update_message_status(challan_id=challan_id, status='failed',
+                                         error_message=result.get('error'))
+            db.close()
+
+            with _jobs_lock:
+                _send_jobs[job_id]['status']   = 'done'
+                _send_jobs[job_id]['progress'] = 100
+                _send_jobs[job_id]['sent']     = 1 if status == 'sent' else 0
+                _send_jobs[job_id]['failed']   = 1 if status != 'sent' else 0
+
+        except Exception as e:
+            release_wa_client()
+            with _jobs_lock:
+                _send_jobs[job_id]['status'] = 'error'
+                _send_jobs[job_id]['error']  = str(e)
+        finally:
+            ChallanGenerator.__init__ = original_init
+
+    threading.Thread(target=_run, daemon=True).start()
+    return redirect(url_for('send_progress', job_id=job_id))
+
+
+@app.route('/students/<int:sid>/print-challan')
+def student_print_challan(sid):
+    """Generate a fresh PDF challan for a student and open it for printing."""
+    conn = get_db()
+    row = conn.execute("""
+        SELECT s.id, s.name, s.class_name, s.roll_number, s.parent_phone,
+               f.tuition_fee, f.transport_fee, f.other_fees,
+               f.total_amount, f.outstanding_balance, f.due_date, f.late_fee
+        FROM students s
+        LEFT JOIN fee_records f ON f.student_id = s.id
+        WHERE s.id = ?
+        ORDER BY f.due_date DESC LIMIT 1
+    """, (sid,)).fetchone()
+    conn.close()
+
+    if not row:
+        flash('Student not found.', 'danger')
+        return redirect(url_for('students'))
+
+    (stud_id, name, class_name, roll, phone,
+     tuition, transport, other, total, balance, due_date_str, late_fee) = row
+
+    if not total:
+        flash(f'No fee record for {name}. Add fee details first.', 'warning')
+        return redirect(url_for('students'))
+
+    try:
+        due_date = datetime.strptime(due_date_str[:10], '%Y-%m-%d') if due_date_str else datetime.now()
+    except Exception:
+        due_date = datetime.now()
+
+    record = {
+        'student_name':        name,
+        'class':               class_name,
+        'roll_number':         roll,
+        'parent_phone':        phone,
+        'tuition_fee':         tuition   or 0.0,
+        'transport_fee':       transport or 0.0,
+        'other_fees':          other     or 0.0,
+        'total_amount':        total     or 0.0,
+        'outstanding_balance': balance   or 0.0,
+        'due_date':            due_date,
+        'late_fee':            late_fee  or 0.0,
+        'last_payment_amount': 0.0,
+        'last_payment_date':   None,
+    }
+
+    profiles = all_schools()
+    profile  = list(profiles.values())[0] if profiles else None
+    gen = ChallanGenerator(format_type='pdf', school_profile=profile)
+    _, pdf_path = gen.generate_challan(record)
+
+    return send_file(str(Path(pdf_path).resolve()), mimetype='application/pdf',
+                     download_name=f'challan_{roll}.pdf', as_attachment=False)
+
 
 @app.route('/students/upload', methods=['POST'])
 def students_upload():
@@ -695,7 +1348,56 @@ def students_upload():
         return redirect(url_for('students'))
     dest = UPLOAD_DIR / f.filename
     f.save(str(dest))
-    flash(f'File "{f.filename}" uploaded to data/input/. Use Send Challans to process it.', 'success')
+
+    # Parse file and import students + fee records into the database
+    try:
+        import pandas as pd
+        from core.column_mapper import auto_detect
+
+        raw_df = pd.read_excel(dest) if dest.suffix.lower() in ('.xlsx', '.xls') else pd.read_csv(dest)
+        col_mapping = auto_detect(list(raw_df.columns))
+
+        parser = FileParser()
+        records = parser.parse_file(str(dest), column_mapping=col_mapping)
+
+        if not records:
+            flash(f'File "{f.filename}" saved but no valid records found. '
+                  f'Make sure columns exist for: Student Name, Class, Roll Number, '
+                  f'Parent Phone, Total Amount, Due Date — and that Total Amount is not empty.', 'warning')
+            return redirect(url_for('students'))
+
+        db = DatabaseManager()
+        imported = 0
+        try:
+            for record in records:
+                student = db.create_student(
+                    name=record['student_name'],
+                    class_name=record['class'],
+                    roll_number=record['roll_number'],
+                    parent_phone=record['parent_phone'],
+                )
+                db.create_fee_record(
+                    student_id=student.id,
+                    tuition_fee=record['tuition_fee'],
+                    transport_fee=record['transport_fee'],
+                    other_fees=record['other_fees'],
+                    total_amount=record['total_amount'],
+                    outstanding_balance=record['outstanding_balance'],
+                    due_date=record['due_date'],
+                    late_fee=record['late_fee'],
+                    month=record['due_date'].month,
+                    year=record['due_date'].year,
+                )
+                imported += 1
+        finally:
+            db.close()
+
+        flash(f'Successfully imported {imported} student(s) from "{f.filename}".', 'success')
+    except ValueError as e:
+        flash(f'File format error: {e}', 'danger')
+    except Exception as e:
+        flash(f'Error importing file: {e}', 'danger')
+
     return redirect(url_for('students'))
 
 @app.route('/students/export')
@@ -727,6 +1429,10 @@ def students_export():
 
 # ─── Send Challans ────────────────────────────────────────────────────────────
 
+# In-memory store for background send jobs
+_send_jobs = {}  # job_id -> {status, progress, total, current_name, stats, error}
+_jobs_lock = threading.Lock()
+
 @app.route('/send', methods=['GET', 'POST'])
 def send():
     input_files = list(UPLOAD_DIR.glob('*.xlsx')) + \
@@ -750,10 +1456,18 @@ def send():
         profile  = profiles.get(school_id)
 
         # Parse & validate
-        parser  = FileParser()
+        parser    = FileParser()
         validator = Validator()
         try:
-            records = parser.parse_file(str(file_path))
+            col_mapping = None
+            try:
+                import pandas as pd
+                from core.column_mapper import auto_detect
+                raw = pd.read_excel(str(file_path)) if str(file_path).lower().endswith(('.xlsx','.xls')) else pd.read_csv(str(file_path))
+                col_mapping = auto_detect(list(raw.columns))
+            except Exception:
+                pass
+            records = parser.parse_file(str(file_path), column_mapping=col_mapping)
             valid, invalid = validator.validate_batch(records)
         except Exception as e:
             flash(f'Error reading file: {e}', 'danger')
@@ -766,9 +1480,10 @@ def send():
 
     return render_template('send.html', schools=all_schools(), input_files=input_files)
 
+
 @app.route('/send/execute', methods=['POST'])
 def send_execute():
-    """Launch the send job (runs synchronously for small batches)."""
+    """Start send job in background thread — redirect to live progress page."""
     from main import SchoolFeeSender
     school_id = request.form.get('school_id', 'default')
     file_name = request.form.get('file_name')
@@ -778,37 +1493,127 @@ def send_execute():
     profiles = all_schools()
     profile  = profiles.get(school_id)
 
-    # Patch challan generator to use school profile
-    original_init = ChallanGenerator.__init__
-    def patched_init(self, format_type='pdf', school_profile=None):
-        original_init(self, format_type=format_type, school_profile=profile)
-    ChallanGenerator.__init__ = patched_init
+    job_id = str(_uuid.uuid4())[:8]
+    with _jobs_lock:
+        _send_jobs[job_id] = {
+            'status':       'starting',
+            'progress':     0,
+            'total':        0,
+            'current_name': '',
+            'current_idx':  0,
+            'sent':         0,
+            'failed':       0,
+            'skipped_paid': 0,
+            'skipped_dup':  0,
+            'error':        None,
+            'dry_run':      dry_run,
+            'file_name':    file_name,
+        }
 
-    try:
-        app_obj = SchoolFeeSender(dry_run=dry_run)
-        app_obj.process_file(str(file_path))
-        stats = app_obj.stats
-    except Exception as e:
-        flash(f'Send error: {e}', 'danger')
+    def _run_job():
+        original_init = ChallanGenerator.__init__
+        def patched_init(self, format_type='pdf', school_profile=None):
+            original_init(self, format_type=format_type, school_profile=profile)
+        ChallanGenerator.__init__ = patched_init
+
+        try:
+            # Parse file to get total count first
+            parser    = FileParser()
+            validator = Validator()
+            import pandas as pd
+            from core.column_mapper import auto_detect
+            try:
+                raw = pd.read_excel(str(file_path)) if str(file_path).lower().endswith(('.xlsx','.xls')) else pd.read_csv(str(file_path))
+                col_mapping = auto_detect(list(raw.columns))
+            except Exception:
+                col_mapping = None
+            records = parser.parse_file(str(file_path), column_mapping=col_mapping)
+            valid, _ = validator.validate_batch(records)
+
+            with _jobs_lock:
+                _send_jobs[job_id]['total']  = len(valid)
+                _send_jobs[job_id]['status'] = 'running'
+
+            # Monkey-patch process_record to capture per-student progress
+            sender = SchoolFeeSender(dry_run=dry_run)
+
+            # Use persistent WhatsApp client — Chrome stays open between students
+            if not dry_run:
+                try:
+                    sender.whatsapp_client = get_wa_client()
+                    sender.whatsapp_client.is_logged_in = True
+                except Exception as e:
+                    with _jobs_lock:
+                        _send_jobs[job_id]['status'] = 'error'
+                        _send_jobs[job_id]['error']  = str(e)
+                    return
+
+            orig_process_record = sender.process_record
+
+            def tracked_record(record):
+                with _jobs_lock:
+                    idx = _send_jobs[job_id]['current_idx'] + 1
+                    _send_jobs[job_id]['current_idx']  = idx
+                    _send_jobs[job_id]['current_name'] = record.get('student_name', '')
+                    total = _send_jobs[job_id]['total']
+                    _send_jobs[job_id]['progress'] = round((idx / total) * 100) if total else 0
+                orig_process_record(record)
+                with _jobs_lock:
+                    s = sender.stats
+                    _send_jobs[job_id]['sent']         = s['sent_success']
+                    _send_jobs[job_id]['failed']       = s['sent_failed']
+                    _send_jobs[job_id]['skipped_paid'] = s['skipped_paid']
+                    _send_jobs[job_id]['skipped_dup']  = s['skipped_duplicate']
+
+            sender.process_record = tracked_record
+            sender.process_file(str(file_path))
+
+            with _jobs_lock:
+                _send_jobs[job_id]['status']   = 'done'
+                _send_jobs[job_id]['progress'] = 100
+                final_stats = dict(_send_jobs[job_id])
+
+            # Send summary report to owner via WhatsApp
+            _send_owner_report(final_stats, dry_run)
+
+        except Exception as e:
+            with _jobs_lock:
+                _send_jobs[job_id]['status'] = 'error'
+                _send_jobs[job_id]['error']  = str(e)
+            # Send error report to owner
+            _send_owner_report({'status': 'error', 'error': str(e),
+                                'file_name': file_name, 'dry_run': dry_run,
+                                'sent': 0, 'failed': 0, 'skipped_paid': 0, 'skipped_dup': 0,
+                                'total': 0}, dry_run)
+        finally:
+            ChallanGenerator.__init__ = original_init
+
+    threading.Thread(target=_run_job, daemon=True).start()
+    return redirect(url_for('send_progress', job_id=job_id))
+
+
+@app.route('/send/progress/<job_id>')
+def send_progress(job_id):
+    with _jobs_lock:
+        job = dict(_send_jobs.get(job_id, {}))
+    if not job:
+        flash('Send job not found.', 'danger')
         return redirect(url_for('send'))
-    finally:
-        ChallanGenerator.__init__ = original_init
+    return render_template('send_progress.html', job=job, job_id=job_id)
 
-    flash(
-        f"Done — Sent: {stats['sent_success']} | "
-        f"Failed: {stats['sent_failed']} | "
-        f"Skipped (paid): {stats['skipped_paid']} | "
-        f"Skipped (duplicate): {stats['skipped_duplicate']}",
-        'success' if stats['sent_failed'] == 0 else 'warning'
-    )
-    return redirect(url_for('history'))
+
+@app.route('/api/send/progress/<job_id>')
+def api_send_progress(job_id):
+    with _jobs_lock:
+        job = dict(_send_jobs.get(job_id, {}))
+    return jsonify(job)
 
 # ─── History ──────────────────────────────────────────────────────────────────
 
 @app.route('/history')
 def history():
     conn = get_db()
-    rows = conn.execute(text("""
+    rows = conn.execute("""
         SELECT m.challan_id, s.name, s.class_name, s.roll_number, m.phone_number,
                m.status, m.sent_at, m.retry_count, m.error_message,
                f.total_amount, f.outstanding_balance
@@ -816,7 +1621,7 @@ def history():
         JOIN students s ON s.id=m.student_id
         LEFT JOIN fee_records f ON f.id=m.fee_record_id
         ORDER BY m.created_at DESC LIMIT 500
-    """)).fetchall()
+    """).fetchall()
     cols = ['challan_id','name','class_name','roll_number','phone','status',
             'sent_at','retry_count','error','total_amount','outstanding_balance']
     messages = [dict(zip(cols, r)) for r in rows]
@@ -825,17 +1630,27 @@ def history():
 
 @app.route('/history/<challan_id>/download')
 def download_challan(challan_id):
-    pdf_path = _APP_DIR / 'data' / 'output' / 'challans' / f'{challan_id}.pdf'
+    pdf_path = Path('data/output/challans') / f'{challan_id}.pdf'
     if not pdf_path.exists():
         flash('PDF not found — it may have been deleted.', 'warning')
         return redirect(url_for('history'))
     return send_file(str(pdf_path.resolve()), mimetype='application/pdf',
                      download_name=f'{challan_id}.pdf', as_attachment=True)
 
+@app.route('/history/<challan_id>/print')
+def print_challan(challan_id):
+    """Serve PDF inline in browser so user can print with Ctrl+P."""
+    pdf_path = Path('data/output/challans') / f'{challan_id}.pdf'
+    if not pdf_path.exists():
+        flash('PDF not found — it may have been deleted.', 'warning')
+        return redirect(url_for('history'))
+    return send_file(str(pdf_path.resolve()), mimetype='application/pdf',
+                     download_name=f'{challan_id}.pdf', as_attachment=False)
+
 @app.route('/history/<challan_id>/delete', methods=['POST'])
 def delete_challan(challan_id):
     conn = get_db()
-    conn.execute(text('DELETE FROM sent_messages WHERE challan_id=:id'), {"id": challan_id})
+    conn.execute('DELETE FROM sent_messages WHERE challan_id=?', (challan_id,))
     conn.commit(); conn.close()
     flash('Record deleted.', 'success')
     return redirect(url_for('history'))
@@ -848,7 +1663,7 @@ def history_delete_selected():
         return redirect(url_for('history'))
     conn = get_db()
     for cid in ids:
-        conn.execute(text('DELETE FROM sent_messages WHERE challan_id=:id'), {"id": cid})
+        conn.execute('DELETE FROM sent_messages WHERE challan_id=?', (cid,))
     conn.commit(); conn.close()
     flash(f'{len(ids)} record(s) deleted.', 'success')
     return redirect(url_for('history'))
@@ -856,7 +1671,7 @@ def history_delete_selected():
 @app.route('/history/delete-all', methods=['POST'])
 def history_delete_all():
     conn = get_db()
-    conn.execute(text('DELETE FROM sent_messages'))
+    conn.execute('DELETE FROM sent_messages')
     conn.commit(); conn.close()
     flash('All history cleared.', 'success')
     return redirect(url_for('history'))
@@ -865,15 +1680,62 @@ def history_delete_all():
 def resend_challan(challan_id):
     conn = get_db()
     conn.execute(
-        text("UPDATE sent_messages SET status='failed', retry_count=0 WHERE challan_id=:id"),
-        {"id": challan_id}
+        "UPDATE sent_messages SET status='failed', retry_count=0 WHERE challan_id=?",
+        (challan_id,)
     )
-    conn.commit()
-    conn.close()
+    conn.commit(); conn.close()
     flash(f'Challan {challan_id} queued for retry. Run --retry-failed from the terminal.', 'info')
     return redirect(url_for('history'))
 
 # ─── Payments ─────────────────────────────────────────────────────────────────
+
+def _send_payment_receipt(student, amount, payment_date, method, receipt_no,
+                           fee_record, remaining_balance):
+    """Send WhatsApp payment receipt to parent in background."""
+    def _run():
+        try:
+            lc          = license_info()
+            school_name = lc.get('school_name', 'School')
+            bank_name   = lc.get('bank_name', '')
+
+            method_str  = f" via {method}" if method else ""
+            receipt_str = f"\nReceipt No : {receipt_no}" if receipt_no else ""
+            month_str   = ""
+            if fee_record and fee_record.month and fee_record.year:
+                from calendar import month_name
+                month_str = f"\nFor Month  : {month_name[fee_record.month]} {fee_record.year}"
+
+            balance_str = (
+                f"\nBalance Due: Rs. {remaining_balance:,.0f}"
+                if remaining_balance and remaining_balance > 0
+                else "\nBalance Due: Rs. 0 (Fully Paid ✅)"
+            )
+
+            msg = (
+                f"*Payment Receipt*\n"
+                f"{'─' * 30}\n"
+                f"School     : {school_name}\n"
+                f"Student    : {student.name}\n"
+                f"Class      : {student.class_name}\n"
+                f"Roll No    : {student.roll_number}"
+                f"{month_str}\n"
+                f"{'─' * 30}\n"
+                f"Amount Paid: *Rs. {amount:,.0f}*{method_str}\n"
+                f"Date       : {payment_date.strftime('%d-%b-%Y')}"
+                f"{receipt_str}"
+                f"{balance_str}\n"
+                f"{'─' * 30}\n"
+                f"Thank you for your payment.\n"
+                f"— {school_name}"
+            )
+
+            client = get_wa_client()
+            client.send_text_message(student.parent_phone, msg)
+        except Exception:
+            pass
+
+    threading.Thread(target=_run, daemon=True).start()
+
 
 @app.route('/payments', methods=['GET', 'POST'])
 def payments():
@@ -904,7 +1766,23 @@ def payments():
                     receipt_number=receipt,
                     fee_record_id=fee_record.id if fee_record else None,
                 )
-                flash(f'Payment of Rs. {amount:,.0f} recorded for {student.name}.', 'success')
+
+                # Calculate remaining balance after payment
+                remaining = 0.0
+                if fee_record:
+                    updated_record = db.get_fee_record_by_month(
+                        student.id, fee_month or pd.month, fee_year or pd.year
+                    )
+                    remaining = updated_record.outstanding_balance if updated_record else 0.0
+
+                # Send WhatsApp receipt if checkbox is checked
+                send_receipt = request.form.get('send_receipt') == '1'
+                if send_receipt:
+                    _send_payment_receipt(student, amount, pd, method, receipt,
+                                          fee_record, remaining)
+                    flash(f'Payment of Rs. {amount:,.0f} recorded for {student.name} — receipt sent via WhatsApp.', 'success')
+                else:
+                    flash(f'Payment of Rs. {amount:,.0f} recorded for {student.name}.', 'success')
         except Exception as e:
             flash(f'Error: {e}', 'danger')
         finally:
@@ -912,7 +1790,7 @@ def payments():
         return redirect(url_for('payments'))
 
     conn = get_db()
-    history = conn.execute(text("""
+    history = conn.execute("""
         SELECT ph.id, s.name, s.roll_number, ph.amount_paid,
                ph.payment_date, ph.payment_method, ph.receipt_number,
                f.month, f.year
@@ -920,7 +1798,7 @@ def payments():
         JOIN students s ON s.id=ph.student_id
         LEFT JOIN fee_records f ON f.id=ph.fee_record_id
         ORDER BY ph.payment_date DESC LIMIT 200
-    """)).fetchall()
+    """).fetchall()
     conn.close()
     cols = ['id','name','roll_number','amount','date','method','receipt','month','year']
     return render_template('payments.html',
@@ -933,13 +1811,314 @@ def payments():
 def faq():
     return render_template('faq.html')
 
-@app.route('/app')
-def mobile_app():
-    return render_template('app.html', stats=db_stats(), schools=all_schools())
+# ─── Owner Admin Panel ────────────────────────────────────────────────────────
 
-@app.route('/install')
-def install_page():
-    return render_template('install.html')
+_wa_reconnect_status = {'status': 'idle', 'screenshot': None, 'message': ''}
+_wa_reconnect_lock   = threading.Lock()
+
+@app.route('/admin')
+@admin_required
+def admin_page():
+    with _wa_reconnect_lock:
+        status = dict(_wa_reconnect_status)
+
+    # System health checks (use short timeout to avoid blocking)
+    health = {
+        'dashboard': True,
+        'database':  False,
+        'whatsapp':  _wa_client is not None and getattr(_wa_client, 'is_logged_in', False),
+        'license':   license_info().get('status') == 'active',
+    }
+    stats = {'total_students': 0, 'sent_this_month': 0, 'failed_total': 0}
+    try:
+        import sqlite3 as _sq2
+        db_url = settings.DATABASE_URL.replace('sqlite:///', '')
+        if not os.path.isabs(db_url):
+            db_url = str(settings.BASE_DIR / db_url)
+        conn = _sq2.connect(db_url, timeout=3)
+        stats['total_students']  = conn.execute("SELECT COUNT(*) FROM students").fetchone()[0]
+        stats['sent_this_month'] = conn.execute("SELECT COUNT(*) FROM sent_messages WHERE status='sent'").fetchone()[0]
+        stats['failed_total']    = conn.execute("SELECT COUNT(*) FROM sent_messages WHERE status='failed'").fetchone()[0]
+        conn.close()
+        health['database'] = True
+    except Exception:
+        pass
+
+    lc = license_info()
+    alerts = _load_license_alerts()
+    return render_template('admin.html', health=health, stats=stats, lc=lc,
+                           wa_status=status, alerts=alerts)
+
+@app.route('/admin/whatsapp-reconnect', methods=['POST'])
+def admin_whatsapp_reconnect():
+    """Release old client and start fresh login with visible Chrome for QR scan."""
+    with _wa_reconnect_lock:
+        _wa_reconnect_status['status']     = 'starting'
+        _wa_reconnect_status['screenshot'] = None
+        _wa_reconnect_status['message']    = 'Opening Chrome...'
+
+    def _reconnect():
+        global _wa_client
+        from core.whatsapp_web_client import WhatsAppWebClient
+        import base64, io
+
+        # Release old client
+        release_wa_client()
+
+        # Start new client with Chrome VISIBLE so school can scan QR
+        with _wa_client_lock:
+            _wa_client = WhatsAppWebClient(visible=True)
+            _wa_client._persistent = True
+
+        with _wa_reconnect_lock:
+            _wa_reconnect_status['status']  = 'qr_waiting'
+            _wa_reconnect_status['message'] = 'Chrome opened — QR code is showing. Tell school to scan.'
+
+        # Navigate to WhatsApp Web
+        try:
+            if not _wa_client.driver:
+                _wa_client.initialize_driver()
+            _wa_client.driver.get("https://web.whatsapp.com")
+
+            from selenium.webdriver.support.ui import WebDriverWait
+            from selenium.webdriver.support import expected_conditions as EC
+            from selenium.webdriver.common.by import By
+            import time
+
+            # Take screenshots every 3s while waiting for login (up to 5 min)
+            for _ in range(100):
+                try:
+                    # Capture Chrome screenshot
+                    png = _wa_client.driver.get_screenshot_as_png()
+                    b64 = base64.b64encode(png).decode('utf-8')
+                    with _wa_reconnect_lock:
+                        _wa_reconnect_status['screenshot'] = b64
+
+                    # Check if logged in
+                    chat_list = _wa_client.driver.find_elements(
+                        By.CSS_SELECTOR, "div[aria-label='Chat list']"
+                    )
+                    if chat_list:
+                        _wa_client.is_logged_in = True
+                        with _wa_reconnect_lock:
+                            _wa_reconnect_status['status']     = 'connected'
+                            _wa_reconnect_status['message']    = 'WhatsApp connected successfully!'
+                            _wa_reconnect_status['screenshot'] = b64
+                        return
+                except Exception:
+                    pass
+                time.sleep(3)
+
+            # Timed out
+            with _wa_reconnect_lock:
+                _wa_reconnect_status['status']  = 'timeout'
+                _wa_reconnect_status['message'] = 'QR code not scanned within 5 minutes. Try again.'
+            release_wa_client()
+
+        except Exception as e:
+            with _wa_reconnect_lock:
+                _wa_reconnect_status['status']  = 'error'
+                _wa_reconnect_status['message'] = f'Error: {str(e)}'
+            release_wa_client()
+
+    threading.Thread(target=_reconnect, daemon=True).start()
+    return jsonify({'ok': True})
+
+@app.route('/api/admin/whatsapp-status')
+def api_whatsapp_status():
+    with _wa_reconnect_lock:
+        return jsonify(dict(_wa_reconnect_status))
+
+@app.route('/admin/send-license-alert', methods=['POST'])
+def admin_send_license_alert_now():
+    """Manually trigger a license renewal reminder to the school right now."""
+    def _send():
+        lc = license_info()
+        admin_phone  = lc.get('admin_phone', '')
+        owner_phone  = lc.get('support_phone', '') or admin_phone
+        school_name  = lc.get('school_name', 'School')
+        expiry_date  = lc.get('expiry_date', '')
+        days_left    = lc.get('days_left', '?')
+        bank_name    = lc.get('bank_name', '')
+        account_num  = lc.get('account_number', '')
+        account_title= lc.get('account_title', '')
+        iban         = lc.get('iban', '')
+        monthly_price= lc.get('monthly_price', '5000')
+        yearly_price = lc.get('yearly_price', '50000')
+
+        msg = (
+            f"*Fee Sender — License Renewal Reminder*\n\n"
+            f"Dear {school_name},\n\n"
+            f"Your license expires on *{expiry_date}* ({days_left} days remaining).\n\n"
+            f"*Renewal Payment Details:*\n"
+            f"Bank       : {bank_name}\n"
+            f"Account No : {account_num}\n"
+            f"Title      : {account_title}\n"
+            f"IBAN       : {iban}\n\n"
+            f"Monthly : Rs. {monthly_price}\n"
+            f"Yearly  : Rs. {yearly_price}\n\n"
+            f"After payment, send screenshot to {owner_phone}.\n"
+            f"License renewed within 24 hours."
+        )
+        try:
+            client = get_wa_client()
+            if admin_phone:
+                client.send_text_message(admin_phone, msg)
+        except Exception:
+            pass
+
+    threading.Thread(target=_send, daemon=True).start()
+    flash(f'Renewal reminder sent to school via WhatsApp.', 'success')
+    return redirect(url_for('admin_page'))
+
+
+@app.route('/admin/block-client', methods=['POST'])
+@admin_required
+def admin_block_client():
+    try:
+        data = json.loads(_LICENSE_FILE.read_text(encoding='utf-8'))
+        data['status'] = 'suspended'
+        _LICENSE_FILE.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding='utf-8')
+        notify = request.form.get('notify') == '1'
+        if notify:
+            lc = license_info()
+            admin_phone = lc.get('admin_phone', '')
+            owner_phone = lc.get('support_phone', '') or admin_phone
+            school_name = lc.get('school_name', 'School')
+            monthly_price = lc.get('monthly_price', '5000')
+            yearly_price  = lc.get('yearly_price', '50000')
+            def _notify():
+                msg = (
+                    f"*Fee Sender — Service SUSPENDED*\n\n"
+                    f"Dear {school_name},\n\n"
+                    f"Your fee sender service has been *suspended* due to non-payment.\n\n"
+                    f"To restore service immediately, please pay the renewal fee:\n"
+                    f"Monthly : Rs. {monthly_price}\n"
+                    f"Yearly  : Rs. {yearly_price}\n\n"
+                    f"Send payment screenshot to {owner_phone} for instant activation.\n"
+                    f"Support: {owner_phone}"
+                )
+                try:
+                    client = get_wa_client()
+                    if admin_phone:
+                        client.send_text_message(admin_phone, msg)
+                except Exception:
+                    pass
+            threading.Thread(target=_notify, daemon=True).start()
+        flash('Client BLOCKED — license suspended. Challan sending is now disabled.', 'danger')
+    except Exception as e:
+        flash(f'Error blocking client: {e}', 'danger')
+    return redirect(url_for('admin_page'))
+
+
+@app.route('/admin/unblock-client', methods=['POST'])
+@admin_required
+def admin_unblock_client():
+    try:
+        data = json.loads(_LICENSE_FILE.read_text(encoding='utf-8'))
+        data['status'] = 'active'
+        _LICENSE_FILE.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding='utf-8')
+        notify = request.form.get('notify') == '1'
+        if notify:
+            lc = license_info()
+            admin_phone = lc.get('admin_phone', '')
+            school_name = lc.get('school_name', 'School')
+            expiry_date = lc.get('expiry_date', '')
+            def _notify():
+                msg = (
+                    f"*Fee Sender — Service RESTORED*\n\n"
+                    f"Dear {school_name},\n\n"
+                    f"Your fee sender service has been *reactivated*.\n"
+                    f"License valid until: *{expiry_date}*\n\n"
+                    f"You can now send fee challans normally. Thank you!"
+                )
+                try:
+                    client = get_wa_client()
+                    if admin_phone:
+                        client.send_text_message(admin_phone, msg)
+                except Exception:
+                    pass
+            threading.Thread(target=_notify, daemon=True).start()
+        flash('Client UNBLOCKED — license restored to active.', 'success')
+    except Exception as e:
+        flash(f'Error unblocking client: {e}', 'danger')
+    return redirect(url_for('admin_page'))
+
+
+@app.route('/admin/send-warning', methods=['POST'])
+@admin_required
+def admin_send_warning():
+    message = request.form.get('warning_message', '').strip()
+    if not message:
+        flash('Warning message cannot be empty.', 'danger')
+        return redirect(url_for('admin_page'))
+    lc = license_info()
+    admin_phone = lc.get('admin_phone', '')
+    school_name = lc.get('school_name', 'School')
+    if not admin_phone:
+        flash('No admin phone number found in license file.', 'danger')
+        return redirect(url_for('admin_page'))
+    def _send():
+        full_msg = f"*Fee Sender — Notice for {school_name}*\n\n{message}"
+        try:
+            client = get_wa_client()
+            client.send_text_message(admin_phone, full_msg)
+        except Exception:
+            pass
+    threading.Thread(target=_send, daemon=True).start()
+    flash(f'Warning message sent to {school_name} ({admin_phone}) via WhatsApp.', 'success')
+    return redirect(url_for('admin_page'))
+
+
+@app.route('/admin/whatsapp-disconnect', methods=['POST'])
+def admin_whatsapp_disconnect():
+    release_wa_client()
+    with _wa_reconnect_lock:
+        _wa_reconnect_status['status']     = 'idle'
+        _wa_reconnect_status['screenshot'] = None
+        _wa_reconnect_status['message']    = 'Disconnected.'
+    flash('WhatsApp disconnected.', 'info')
+    # Return to the page the user came from. This endpoint is used by both the
+    # owner admin panel AND the school-facing home / mobile / app pages, so we
+    # must NOT force a redirect to admin_page (which is PIN-protected and would
+    # bounce school staff to the admin login).
+    return redirect(request.referrer or url_for('index'))
+
+# ─── Reminders ────────────────────────────────────────────────────────────────
+
+@app.route('/reminders', methods=['GET', 'POST'])
+def reminders():
+    if request.method == 'POST':
+        s = _load_reminder_settings()
+        s['enabled']              = request.form.get('enabled') == '1'
+        s['3day']['enabled']      = request.form.get('3day_enabled') == '1'
+        s['3day']['message']      = request.form.get('3day_message', s['3day']['message']).strip()
+        s['due']['enabled']       = request.form.get('due_enabled') == '1'
+        s['due']['message']       = request.form.get('due_message', s['due']['message']).strip()
+        s['overdue']['enabled']   = request.form.get('overdue_enabled') == '1'
+        s['overdue']['message']   = request.form.get('overdue_message', s['overdue']['message']).strip()
+        _save_reminder_settings(s)
+        flash('Reminder settings saved.', 'success')
+        return redirect(url_for('reminders'))
+
+    settings_r = _load_reminder_settings()
+
+    # Load reminder history
+    conn = get_db()
+    history = conn.execute("""
+        SELECT rl.id, s.name, s.class_name, s.roll_number, rl.phone_number,
+               rl.reminder_type, rl.status, rl.sent_at,
+               f.outstanding_balance, f.due_date
+        FROM reminder_logs rl
+        JOIN students s  ON s.id  = rl.student_id
+        JOIN fee_records f ON f.id = rl.fee_record_id
+        ORDER BY rl.sent_at DESC LIMIT 200
+    """).fetchall()
+    conn.close()
+    cols = ['id','name','class_name','roll_number','phone','type','status','sent_at','balance','due_date']
+    history = [dict(zip(cols, r)) for r in history]
+
+    return render_template('reminders.html', settings=settings_r, history=history)
 
 # ─── Scheduler ────────────────────────────────────────────────────────────────
 
@@ -1065,6 +2244,6 @@ def api_stats():
 if __name__ == '__main__':
     print("\n" + "="*60)
     print("  School Fee Sender Dashboard")
-    print("  Open in browser: http://localhost:5000")
+    print("  Open in browser: http://localhost:8080")
     print("="*60 + "\n")
-    app.run(debug=False, host='0.0.0.0', port=int(os.environ.get('PORT', 5000)))
+    app.run(debug=False, host='0.0.0.0', port=8080, threaded=True)

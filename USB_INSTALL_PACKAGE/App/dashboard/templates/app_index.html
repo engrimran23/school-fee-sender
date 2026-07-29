@@ -1,0 +1,295 @@
+{% extends 'app_base.html' %}
+{% block content %}
+
+{% set lc = license %}
+
+<!-- License Banner -->
+{% if lc.status == 'active' and lc.days_left is not none and lc.days_left <= 7 %}
+<div class="wa-banner banner-warn">
+  <i class="bi bi-exclamation-triangle-fill"></i>
+  <div><strong>License expiring in {{ lc.days_left }}d</strong><br>
+  <span style="font-size:.75rem">{{ lc.plan_type|upper }} · {{ lc.expiry_date }}</span></div>
+</div>
+{% elif lc.status == 'expired' %}
+<div class="wa-banner banner-danger">
+  <i class="bi bi-x-octagon-fill"></i>
+  <div><strong>License Expired</strong><br>
+  <span style="font-size:.75rem">Sending disabled · Contact support</span></div>
+</div>
+{% elif lc.status == 'suspended' %}
+<div class="wa-banner banner-danger" style="border-color:#9333ea;background:#f5f3ff;color:#4c1d95">
+  <i class="bi bi-slash-circle-fill"></i>
+  <div><strong>Account Suspended</strong><br>
+  <span style="font-size:.75rem">Contact support to reactivate</span></div>
+</div>
+{% elif lc.status in ('not_found','invalid') %}
+<div class="wa-banner banner-muted">
+  <i class="bi bi-question-circle-fill"></i>
+  <div><strong>No License Found</strong><br>
+  <span style="font-size:.75rem">Run generate_license.py to activate</span></div>
+</div>
+{% else %}
+<div class="wa-banner banner-ok">
+  <i class="bi bi-patch-check-fill"></i>
+  <div><strong>License Active</strong> · {{ lc.plan_type|capitalize }}<br>
+  <span style="font-size:.75rem">Expires {{ lc.expiry_date }}{% if lc.days_left is not none %} · {{ lc.days_left }} days left{% endif %}</span></div>
+</div>
+{% endif %}
+
+<!-- Stats Strip -->
+<div class="wa-stat-strip">
+  <div class="wa-stat-card" style="border-color:#25D366">
+    <div class="s-label">Students</div>
+    <div class="s-value" style="color:#075E54">{{ stats.total_students }}</div>
+  </div>
+  <div class="wa-stat-card" style="border-color:#53BDEB">
+    <div class="s-label">Sent This Month</div>
+    <div class="s-value" style="color:#0369a1">{{ stats.sent_this_month }}</div>
+  </div>
+  <div class="wa-stat-card" style="border-color:#FF3B30">
+    <div class="s-label">Failed</div>
+    <div class="s-value" style="color:#FF3B30">{{ stats.failed_total }}</div>
+  </div>
+  <div class="wa-stat-card" style="border-color:#FFA500">
+    <div class="s-label">Pending Rs.</div>
+    <div class="s-value" style="color:#b45309;font-size:1.1rem">{{ '{:,.0f}'.format(stats.pending_fees) }}</div>
+  </div>
+</div>
+
+<div class="wa-divider"></div>
+
+<!-- Quick Actions -->
+<div class="wa-section-label">Quick Actions</div>
+<div class="wa-action-grid">
+
+  <a href="{{ url_for('send') }}" class="wa-tile">
+    <div class="tile-icon" style="background:#e7fbe6">
+      <i class="bi bi-send-fill" style="color:#075E54"></i>
+    </div>
+    <div class="tile-label">Send Challans</div>
+    <div class="tile-sub">WhatsApp PDF</div>
+  </a>
+
+  <a href="{{ url_for('students') }}" class="wa-tile">
+    <div class="tile-icon" style="background:#e8f4fd">
+      <i class="bi bi-people-fill" style="color:#0369a1"></i>
+    </div>
+    <div class="tile-label">Students</div>
+    <div class="tile-sub">Add · Edit · Upload</div>
+  </a>
+
+  <a href="{{ url_for('import_voucher') }}" class="wa-tile">
+    <div class="tile-icon" style="background:#fff8e1">
+      <i class="bi bi-file-earmark-arrow-up-fill" style="color:#d97706"></i>
+    </div>
+    <div class="tile-label">Import Voucher</div>
+    <div class="tile-sub">Upload fee data</div>
+  </a>
+
+  <a href="{{ url_for('history') }}" class="wa-tile">
+    <div class="tile-icon" style="background:#f3e8ff">
+      <i class="bi bi-clock-history" style="color:#7c3aed"></i>
+    </div>
+    <div class="tile-label">History</div>
+    <div class="tile-sub">Sent challan log</div>
+  </a>
+
+  <a href="{{ url_for('payments') }}" class="wa-tile">
+    <div class="tile-icon" style="background:#fde8f0">
+      <i class="bi bi-cash-stack" style="color:#db2777"></i>
+    </div>
+    <div class="tile-label">Payments</div>
+    <div class="tile-sub">Fee records</div>
+  </a>
+
+  <a href="{{ url_for('scheduler') }}" class="wa-tile">
+    <div class="tile-icon" style="background:#e0f2fe">
+      <i class="bi bi-calendar-check-fill" style="color:#0284c7"></i>
+    </div>
+    <div class="tile-label">Scheduler</div>
+    <div class="tile-sub">Auto send</div>
+  </a>
+
+</div>
+
+<div class="wa-divider"></div>
+
+<!-- WhatsApp Connection -->
+<div class="wa-section-label">WhatsApp Connection</div>
+<div style="background:#fff;border:1px solid #e5e7eb;border-radius:14px;padding:14px;margin-bottom:14px">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+    <span style="font-weight:600;color:#075E54"><i class="bi bi-whatsapp me-1" style="color:#25D366"></i>Status</span>
+    <span id="waStatusBadge" style="font-size:.72rem;padding:3px 10px;border-radius:10px;background:#e5e7eb;color:#374151">Checking…</span>
+  </div>
+
+  <div style="display:flex;gap:8px;margin-bottom:10px">
+    <button id="btnReconnect" onclick="startReconnect()"
+            style="flex:1;background:#25D366;color:#fff;border:none;border-radius:10px;padding:10px;font-weight:600">
+      <i class="bi bi-whatsapp me-1"></i>Reconnect (Show QR)
+    </button>
+    <form method="POST" action="{{ url_for('admin_whatsapp_disconnect') }}" style="margin:0">
+      <button type="submit"
+              onclick="return confirm('Disconnect WhatsApp? Sending will stop until reconnected.')"
+              style="background:#fff;color:#FF3B30;border:1px solid #FF3B30;border-radius:10px;padding:10px 12px;font-weight:600">
+        <i class="bi bi-x-circle"></i>
+      </button>
+    </form>
+  </div>
+
+  <div id="waMessage" style="font-size:.8rem;color:#6b7280;margin-bottom:10px">Fetching WhatsApp status…</div>
+
+  <div id="qrContainer" style="display:none">
+    <div style="font-weight:600;font-size:.82rem;margin-bottom:6px">
+      <i class="bi bi-qr-code me-1"></i>Live QR Code
+      <span style="font-size:.68rem;background:#fff8e1;color:#92400e;padding:2px 8px;border-radius:8px;margin-left:6px">refreshing every 3s</span>
+    </div>
+    <div style="border:1px solid #e5e7eb;border-radius:10px;overflow:hidden;max-width:280px">
+      <img id="qrImage" src="" style="width:100%;display:block" alt="WhatsApp QR Code">
+    </div>
+    <div style="font-size:.75rem;color:#6b7280;margin-top:6px">
+      On your phone: WhatsApp → Linked Devices → Link a Device → scan this QR
+    </div>
+  </div>
+
+  <div id="successBox" style="display:none;background:#e7fbe6;border:1px solid #86efac;color:#166534;border-radius:10px;padding:10px;font-size:.82rem">
+    <i class="bi bi-check-circle-fill me-1"></i><strong>WhatsApp Connected!</strong> Challans can now be sent normally.
+  </div>
+</div>
+
+<script>
+(function () {
+  const badge = document.getElementById('waStatusBadge');
+  const msgEl = document.getElementById('waMessage');
+  const qrContainer = document.getElementById('qrContainer');
+  const qrImage = document.getElementById('qrImage');
+  const successBox = document.getElementById('successBox');
+  const btnReconnect = document.getElementById('btnReconnect');
+  let pollTimer = null;
+
+  function setBadge(text, bg, color) {
+    badge.textContent = text;
+    badge.style.background = bg;
+    badge.style.color = color;
+  }
+
+  function applyStatus(data) {
+    const s = data.status || 'idle';
+    msgEl.textContent = data.message || 'WhatsApp status will appear here.';
+    if (s === 'connected') {
+      setBadge('Connected', '#e7fbe6', '#166534');
+      qrContainer.style.display = 'none';
+      successBox.style.display = 'block';
+      btnReconnect.disabled = false;
+      stopPoll();
+    } else if (s === 'qr_waiting' || s === 'starting') {
+      setBadge(s === 'starting' ? 'Starting…' : 'Awaiting QR Scan', '#fff8e1', '#92400e');
+      qrContainer.style.display = 'block';
+      successBox.style.display = 'none';
+      if (data.screenshot) qrImage.src = 'data:image/png;base64,' + data.screenshot;
+      btnReconnect.disabled = true;
+    } else if (s === 'idle') {
+      setBadge('Not Connected', '#e5e7eb', '#374151');
+      qrContainer.style.display = 'none';
+      btnReconnect.disabled = false;
+    } else if (s === 'timeout' || s === 'error') {
+      setBadge(s === 'timeout' ? 'Timed Out' : 'Error', '#fee2e2', '#991b1b');
+      qrContainer.style.display = 'none';
+      btnReconnect.disabled = false;
+      stopPoll();
+    }
+  }
+
+  function poll() {
+    fetch('/api/admin/whatsapp-status').then(r => r.json()).then(applyStatus).catch(() => {});
+  }
+  function startPoll() { if (!pollTimer) pollTimer = setInterval(poll, 3000); }
+  function stopPoll() { clearInterval(pollTimer); pollTimer = null; }
+
+  window.startReconnect = function () {
+    successBox.style.display = 'none';
+    qrContainer.style.display = 'none';
+    msgEl.textContent = 'Starting Chrome…';
+    setBadge('Starting…', '#fff8e1', '#92400e');
+    btnReconnect.disabled = true;
+    fetch('/admin/whatsapp-reconnect', { method: 'POST' })
+      .then(r => r.json()).then(() => startPoll())
+      .catch(() => { msgEl.textContent = 'Failed to start reconnect. Check the server.'; btnReconnect.disabled = false; });
+  };
+
+  poll();
+})();
+</script>
+
+<!-- Schools as WhatsApp chat list -->
+<div class="wa-section-label">Registered Schools</div>
+
+{% for sid, p in schools.items() %}
+<a href="{{ url_for('school_edit', sid=sid) }}" class="wa-row">
+  <!-- Avatar = school logo -->
+  <div class="row-avatar" style="background:{{ p.primary_color }}20; border:2px solid {{ p.primary_color }}40">
+    <img src="{{ url_for('school_logo', sid=sid) }}"
+         style="width:46px;height:46px;object-fit:contain;border-radius:50%"
+         onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">
+    <span style="display:none;font-size:1.2rem">🏫</span>
+  </div>
+  <div class="row-body">
+    <div class="row-name" style="color:{{ p.header_color }}">{{ p.name }}</div>
+    <div class="row-sub">
+      <i class="bi bi-bank" style="font-size:.75rem"></i> {{ p.bank_name }}
+    </div>
+  </div>
+  <div class="row-meta">
+    <i class="bi bi-chevron-right" style="color:#ccc;font-size:.85rem"></i>
+    <a href="{{ url_for('school_preview', sid=sid) }}" target="_blank"
+       onclick="event.stopPropagation()"
+       style="font-size:.68rem;color:#075E54;font-weight:600;text-decoration:none;
+              background:#e7fbe6;padding:2px 8px;border-radius:10px">
+      Preview
+    </a>
+  </div>
+</a>
+{% endfor %}
+
+<!-- Add school row -->
+<a href="{{ url_for('school_new') }}" class="wa-row" style="color:#075E54">
+  <div class="row-avatar" style="background:#e7fbe6;border:2px dashed #25D366">
+    <i class="bi bi-plus-lg" style="color:#25D366;font-size:1.3rem"></i>
+  </div>
+  <div class="row-body">
+    <div class="row-name" style="color:#075E54">Add New School</div>
+    <div class="row-sub">Set up school profile & branding</div>
+  </div>
+  <div class="row-meta">
+    <i class="bi bi-chevron-right" style="color:#25D366;font-size:.85rem"></i>
+  </div>
+</a>
+
+<div class="wa-divider"></div>
+
+<!-- More options -->
+<div class="wa-section-label">Settings</div>
+
+<a href="{{ url_for('faq') }}" class="wa-row">
+  <div class="row-avatar" style="background:#e8f4fd">
+    <i class="bi bi-question-circle-fill" style="color:#0369a1;font-size:1.3rem"></i>
+  </div>
+  <div class="row-body">
+    <div class="row-name">FAQ & Help</div>
+    <div class="row-sub">Frequently asked questions</div>
+  </div>
+  <i class="bi bi-chevron-right" style="color:#ccc;font-size:.85rem;align-self:center"></i>
+</a>
+
+<a href="{{ url_for('license_page') }}" class="wa-row">
+  <div class="row-avatar" style="background:#e7fbe6">
+    <i class="bi bi-patch-check-fill" style="color:#075E54;font-size:1.3rem"></i>
+  </div>
+  <div class="row-body">
+    <div class="row-name">License & Account</div>
+    <div class="row-sub">{{ lc.plan_type|capitalize }} plan · {{ lc.status|capitalize }}</div>
+  </div>
+  <i class="bi bi-chevron-right" style="color:#ccc;font-size:.85rem;align-self:center"></i>
+</a>
+
+<div style="height:20px"></div>
+{% endblock %}
