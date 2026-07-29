@@ -15,12 +15,46 @@ from config.settings import settings
 # Set DEBUG_SCREENSHOTS=true in .env to save WhatsApp debug screenshots
 _DEBUG_SCREENSHOTS = os.getenv('DEBUG_SCREENSHOTS', 'false').lower() == 'true'
 
+
+def _kill_stale_chrome(session_dir=None):
+    """Terminate orphaned chromedriver.exe and any chrome.exe holding our
+    session profile. Stray processes from an unclean shutdown keep a lock on
+    the --user-data-dir (causing "Chrome instance exited" on the next launch)
+    and on the driver cache (causing "Access is denied" during recovery)."""
+    import subprocess
+    try:
+        # chromedriver.exe is only ever spawned by Selenium — safe to kill all.
+        subprocess.run(
+            ['taskkill', '/F', '/IM', 'chromedriver.exe'],
+            capture_output=True, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0)
+        )
+    except Exception as e:
+        whatsapp_logger.warning(f"Could not kill chromedriver.exe: {e}")
+
+    # Only kill chrome.exe windows tied to OUR session dir — never the user's
+    # normal browsing. Match on the profile folder name in the command line.
+    if session_dir:
+        token = os.path.basename(session_dir.rstrip('\\/')) or 'whatsapp_session'
+        ps = (
+            "Get-CimInstance Win32_Process -Filter \"Name='chrome.exe'\" | "
+            "Where-Object {{ $_.CommandLine -like '*{0}*' }} | "
+            "ForEach-Object {{ Stop-Process -Id $_.ProcessId -Force }}".format(token)
+        )
+        try:
+            subprocess.run(
+                ['powershell', '-NoProfile', '-Command', ps],
+                capture_output=True, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0)
+            )
+        except Exception as e:
+            whatsapp_logger.warning(f"Could not kill session chrome.exe: {e}")
+
 class WhatsAppWebClient:
     """WhatsApp Web client using Selenium"""
 
-    def __init__(self):
+    def __init__(self, visible=False):
         self.driver = None
         self.is_logged_in = False
+        self.visible = visible  # True = show Chrome window, False = run hidden
         whatsapp_logger.info("Initializing WhatsApp Web client")
 
     def initialize_driver(self):
@@ -31,6 +65,11 @@ class WhatsAppWebClient:
 
             # Enable session persistence with absolute path
             session_dir = os.path.abspath("./whatsapp_session")
+
+            # Kill orphaned chromedriver/chrome processes that lock the session
+            # profile or driver cache (the #1 cause of "Chrome instance exited").
+            _kill_stale_chrome(session_dir)
+
             chrome_options.add_argument(f"--user-data-dir={session_dir}")
 
             # Add stability options
@@ -41,9 +80,13 @@ class WhatsAppWebClient:
             chrome_options.add_argument("--disable-software-rasterizer")
             chrome_options.add_argument("--disable-extensions")
             chrome_options.add_argument("--remote-debugging-port=9222")
-            # Run off-screen — window exists but is not visible on screen
-            chrome_options.add_argument("--window-position=-32000,-32000")
             chrome_options.add_argument("--window-size=1280,900")
+
+            # Hidden by default — only show window when scanning QR code
+            if self.visible:
+                chrome_options.add_argument("--window-position=100,50")
+            else:
+                chrome_options.add_argument("--window-position=-32000,-32000")
 
             # Disable automation flags
             chrome_options.add_experimental_option("excludeSwitches", ["enable-automation", "enable-logging"])
@@ -89,7 +132,7 @@ class WhatsAppWebClient:
 
             # Wait for login (check if chat list appears)
             try:
-                WebDriverWait(self.driver, 120).until(
+                WebDriverWait(self.driver, 300).until(
                     EC.presence_of_element_located((By.CSS_SELECTOR, "div[aria-label='Chat list']"))
                 )
                 self.is_logged_in = True
@@ -311,16 +354,16 @@ class WhatsAppWebClient:
             whatsapp_logger.info(f"Opening chat with {phone_number} to send PDF")
             self.driver.get(url)
 
-            # Wait for chat to load with smart waiting - OPTIMIZED
+            # Wait for chat to load
             try:
                 WebDriverWait(self.driver, 10).until(
                     EC.presence_of_element_located((By.XPATH, "//div[@contenteditable='true']"))
                 )
                 whatsapp_logger.info("Chat loaded successfully")
-                time.sleep(2)  # Reduced from 3s
+                time.sleep(1)
             except:
                 whatsapp_logger.warning("Chat load timeout, continuing anyway...")
-                time.sleep(3)
+                time.sleep(2)
 
             # Check if number is valid
             try:
@@ -335,249 +378,182 @@ class WhatsAppWebClient:
             except:
                 pass  # No error found, continue
 
-            # Find and click attachment button
+            # ── Upload PDF via direct file input (no monkey-patch) ──────────
             try:
-                # Wait for attachment button to be available - OPTIMIZED
-                time.sleep(2)  # Reduced from 3s
-
-                # Try multiple selectors for attachment button (updated for 2026 WhatsApp Web)
-                attachment_button = None
-                attachment_selectors = [
-                    # New 2026 selectors
-                    "//div[@title='Attach']//span[@data-icon='plus']",
-                    "//div[@title='Attach']",
-                    "//button[@aria-label='Attach']",
-                    "//div[@aria-label='Attach']",
-                    "//span[@data-icon='plus']/..",
-                    "//span[@data-icon='attach-menu-plus']/..",
-                    "//span[@data-icon='plus']",
-                    "//span[@data-icon='attach-menu-plus']",
-                    "//div[contains(@title, 'Attach')]",
-                    "//button[contains(@aria-label, 'Attach')]",
-                    # Fallback: Find by role and icon
-                    "//div[@role='button']//span[@data-icon='plus']/..",
-                    "//div[@role='button' and contains(@title, 'ttach')]",
-                ]
-
-                for selector in attachment_selectors:
-                    try:
-                        attachment_button = WebDriverWait(self.driver, 3).until(
-                            EC.presence_of_element_located((By.XPATH, selector))
-                        )
-                        whatsapp_logger.info(f"Found attachment button with selector: {selector}")
-                        break
-                    except:
-                        continue
-
-                if not attachment_button:
-                    whatsapp_logger.warning("Could not find attachment button with standard selectors, trying direct file input")
-                    # Skip to direct file input method
-                    raise Exception("Attachment button not found, using direct file input")
-
-                # Scroll element into view first
-                self.driver.execute_script("arguments[0].scrollIntoView(true);", attachment_button)
                 time.sleep(1)
 
-                # Try multiple click methods
-                clicked = False
-                try:
-                    # Method 1: Regular click
-                    attachment_button.click()
-                    whatsapp_logger.info("Attachment button clicked with regular click")
-                    clicked = True
-                except:
-                    try:
-                        # Method 2: JavaScript click
-                        self.driver.execute_script("arguments[0].click();", attachment_button)
-                        whatsapp_logger.info("Attachment button clicked with JavaScript")
-                        clicked = True
-                    except:
-                        try:
-                            # Method 3: ActionChains click
-                            from selenium.webdriver.common.action_chains import ActionChains
-                            actions = ActionChains(self.driver)
-                            actions.move_to_element(attachment_button).click().perform()
-                            whatsapp_logger.info("Attachment button clicked with ActionChains")
-                            clicked = True
-                        except:
-                            whatsapp_logger.warning("All click methods failed for attachment button")
-
-                if not clicked:
-                    raise Exception("Could not click attachment button")
-
-                # Wait for the attach menu to fully render
-                time.sleep(2)
-
-                # ── Click "Document" in the attach menu ───────────────────────
-                # The attach menu has a Document button. Clicking it normally opens
-                # the OS file dialog which blocks Selenium.  We intercept the
-                # underlying file input's .click() via a JS monkey-patch so the
-                # dialog never opens, but the element IS created and appended to
-                # the DOM so ChromeDriver's send_keys works correctly.
-                doc_button = None
-                for sel in [
-                    "//button[@aria-label='Document']",
-                    "//span[@data-icon='attach-document']/..",
-                    "//span[@data-icon='clip-document']/..",
-                    "//*[text()='Document']/ancestor::button",
-                    "//*[text()='Document']/ancestor::div[@role='button']",
-                ]:
-                    try:
-                        doc_button = WebDriverWait(self.driver, 5).until(
-                            EC.element_to_be_clickable((By.XPATH, sel))
-                        )
-                        whatsapp_logger.info(f"Found Document button: {sel}")
-                        break
-                    except:
-                        continue
-
-                if not doc_button:
-                    raise Exception("Could not find Document button in attach menu")
-
-                # Inject patch: intercept file-input .click() → attach to DOM, no dialog
-                self.driver.execute_script("""
-                    window.__docFileInput = null;
-                    const _orig = document.createElement.bind(document);
-                    document.createElement = function(tag) {
-                        const el = _orig(tag);
-                        if (tag && tag.toLowerCase() === 'input') {
-                            const _origClick = el.click.bind(el);
-                            el.click = function() {
-                                if (el.type === 'file') {
-                                    // Attach to DOM so Selenium can interact with it
-                                    if (!el.isConnected) {
-                                        document.body.appendChild(el);
-                                    }
-                                    el.style.cssText =
-                                        'display:block!important;visibility:visible!important;'
-                                        +'opacity:1!important;position:fixed!important;'
-                                        +'top:0!important;left:0!important;'
-                                        +'width:200px!important;height:200px!important;'
-                                        +'z-index:99999!important;';
-                                    window.__docFileInput = el;
-                                    // Suppress OS dialog — do NOT call origClick
-                                } else {
-                                    _origClick();
-                                }
-                            };
-                        }
-                        return el;
-                    };
-                """)
-
-                try:
-                    doc_button.click()
-                    whatsapp_logger.info("Document button clicked")
-                except:
-                    self.driver.execute_script("arguments[0].click();", doc_button)
-                    whatsapp_logger.info("Document button clicked via JS")
-
-                time.sleep(1)
-
-                # Retrieve the intercepted file input
-                file_input = self.driver.execute_script("return window.__docFileInput;")
-                if file_input:
-                    whatsapp_logger.info("Got document input via monkey-patch (connected to DOM)")
-                else:
-                    # Fallback: any new non-image file input that appeared
-                    existing_ids = {
-                        inp.id for inp in self.driver.find_elements(By.XPATH, "//input[@type='file']")
-                    }
+                # Step 1: The document <input type="file"> is often already
+                # mounted in the DOM before the attach menu is opened. Grab it
+                # directly first — this is the most robust path, since WhatsApp
+                # Web changes the visible '+'/attach button icon frequently.
+                def _find_doc_input():
                     for inp in self.driver.find_elements(By.XPATH, "//input[@type='file']"):
-                        if inp.id not in existing_ids or \
-                           'image' not in (inp.get_attribute('accept') or '').lower():
-                            file_input = inp
-                            whatsapp_logger.info("Got document input via DOM search")
+                        accept = (inp.get_attribute('accept') or '').lower()
+                        if 'image' not in accept:
+                            return inp, accept
+                    return None, None
+
+                file_input, acc = _find_doc_input()
+                if file_input:
+                    whatsapp_logger.info(f"Found document input directly (accept='{acc}')")
+
+                # Step 2: If it isn't mounted yet, open the attach ('+') menu and
+                # re-scan. The selector list covers multiple WhatsApp Web versions
+                # (aria-label/title 'Attach', and the plus/clip data-icons).
+                if not file_input:
+                    attachment_button = None
+                    for sel in [
+                        "//button[@title='Attach']",
+                        "//div[@title='Attach']",
+                        "//button[@aria-label='Attach']",
+                        "//span[@data-icon='plus-rounded']/ancestor::*[self::button or @role='button'][1]",
+                        "//span[@data-icon='plus']/ancestor::*[self::button or @role='button'][1]",
+                        "//span[@data-icon='clip']/ancestor::*[self::button or @role='button'][1]",
+                        "//span[@data-icon='attach-menu-plus']/ancestor::*[self::button or @role='button'][1]",
+                        "//footer//button[.//span[@data-icon]][1]",
+                    ]:
+                        try:
+                            attachment_button = WebDriverWait(self.driver, 2).until(
+                                EC.presence_of_element_located((By.XPATH, sel))
+                            )
+                            whatsapp_logger.info(f"Found attachment button: {sel}")
                             break
+                        except:
+                            continue
+
+                    if not attachment_button:
+                        raise Exception("Attachment button not found")
+
+                    try:
+                        attachment_button.click()
+                    except Exception:
+                        self.driver.execute_script("arguments[0].click();", attachment_button)
+                    whatsapp_logger.info("Attachment menu opened")
+                    time.sleep(1)
+
+                    # Re-scan for the hidden document input now the menu is open.
+                    file_input, acc = _find_doc_input()
+                    if file_input:
+                        whatsapp_logger.info(f"Found document input in DOM (accept='{acc}')")
+
+                # Fallback: click Document button with monkey-patch
+                if not file_input:
+                    whatsapp_logger.info("No direct input found, using Document button + patch")
+                    doc_button = None
+                    for sel in [
+                        "//button[@aria-label='Document']",
+                        "//span[@data-icon='attach-document']/..",
+                        "//*[text()='Document']/ancestor::button",
+                        "//*[text()='Document']/ancestor::div[@role='button']",
+                    ]:
+                        try:
+                            doc_button = WebDriverWait(self.driver, 4).until(
+                                EC.element_to_be_clickable((By.XPATH, sel))
+                            )
+                            whatsapp_logger.info(f"Found Document button: {sel}")
+                            break
+                        except:
+                            continue
+
+                    if doc_button:
+                        self.driver.execute_script("""
+                            window.__fi = null;
+                            const _c = document.createElement.bind(document);
+                            document.createElement = function(tag) {
+                                const el = _c(tag);
+                                if ((tag||'').toLowerCase() === 'input') {
+                                    const _oc = el.click.bind(el);
+                                    el.click = function() {
+                                        if (el.type === 'file') {
+                                            if (!el.isConnected) document.body.appendChild(el);
+                                            el.style.cssText = 'display:block!important;visibility:visible!important;opacity:1!important;position:fixed!important;top:0;left:0;width:1px;height:1px;z-index:99999;';
+                                            window.__fi = el;
+                                        } else { _oc(); }
+                                    };
+                                }
+                                return el;
+                            };
+                        """)
+                        try:
+                            doc_button.click()
+                        except Exception:
+                            self.driver.execute_script("arguments[0].click();", doc_button)
+                        time.sleep(1)
+                        file_input = self.driver.execute_script("return window.__fi;")
+                        if file_input:
+                            whatsapp_logger.info("Got input via Document button patch")
 
                 if not file_input:
                     raise Exception("Could not obtain document file input")
 
-                # ── Upload the PDF ────────────────────────────────────────────
-                # Ensure visible for ChromeDriver
-                self.driver.execute_script("""
-                    arguments[0].style.cssText =
-                        'display:block!important;visibility:visible!important;'
-                        +'opacity:1!important;position:fixed!important;'
-                        +'top:0!important;left:0!important;'
-                        +'width:200px!important;height:200px!important;z-index:99999!important;';
-                """, file_input)
+                # Step 3: Make visible and upload the PDF
+                self.driver.execute_script(
+                    "arguments[0].style.cssText='display:block!important;visibility:visible!important;"
+                    "opacity:1!important;position:fixed!important;top:0;left:0;width:1px;height:1px;z-index:99999;';",
+                    file_input
+                )
                 time.sleep(0.3)
 
-                whatsapp_logger.info(f"Sending file: {abs_pdf_path}")
+                whatsapp_logger.info(f"Uploading: {abs_pdf_path}")
                 try:
                     file_input.send_keys(abs_pdf_path)
                     whatsapp_logger.info("File path sent via send_keys")
                 except Exception as e:
-                    if "stale" in str(e).lower():
-                        # Stale after send_keys means WhatsApp already processed the file
-                        whatsapp_logger.info("Element went stale after send_keys — WhatsApp processed the file")
+                    if 'stale' in str(e).lower():
+                        whatsapp_logger.info("Element stale after send_keys — file processed")
                     else:
                         raise
 
-                # ── Wait for the file-preview send button (confirms upload worked) ─
-                whatsapp_logger.info("Waiting for file preview send button...")
+                # Dispatch events so React processes the file
+                try:
+                    self.driver.execute_script(
+                        "arguments[0].dispatchEvent(new Event('change',{bubbles:true}));"
+                        "arguments[0].dispatchEvent(new Event('input',{bubbles:true}));",
+                        file_input
+                    )
+                    whatsapp_logger.info("change+input events dispatched")
+                except Exception:
+                    pass
+
+                # Step 4: Wait for file preview to render
+                whatsapp_logger.info("Waiting for file preview to render...")
                 time.sleep(3)
 
-                # CLICK THE SEND BUTTON:
-                # After file upload, WhatsApp shows a preview with a send button.
-                # We need to click it quickly before session times out.
-                send_button = None
-                send_button_selectors = [
-                    "//span[@data-icon='send']",
-                    "//div[@role='button' and @aria-label='Send']",
-                    "//button[@aria-label='Send']",
-                    "//span[@data-testid='send']",
-                    "//button[contains(@aria-label, 'Send')]",
-                    "//span[contains(@data-icon, 'send')]/..",
-                    "//div[contains(@class, 'send')]//span[@data-icon='send']/..",
-                ]
-
-                # Try to find and click the send button with multiple methods
-                clicked = False
-                for selector in send_button_selectors:
+                if _DEBUG_SCREENSHOTS:
                     try:
-                        # Wait for the button to be present - 15s to handle slow WhatsApp preview rendering
-                        send_button = WebDriverWait(self.driver, 15).until(
-                            EC.element_to_be_clickable((By.XPATH, selector))
-                        )
-                        whatsapp_logger.info(f"Found send button with selector: {selector}")
+                        sp = f"preview_{int(time.time())}.png"
+                        self.driver.save_screenshot(sp)
+                        whatsapp_logger.info(f"Preview screenshot saved: {sp}")
+                    except Exception:
+                        pass
 
-                        # Try multiple click methods
+                # Step 5: Click send button in the preview
+                sent = False
+                for sel in [
+                    "//span[contains(@data-icon,'send')]/..",   # confirmed working
+                    "//div[@aria-label='Send']",
+                    "//button[@aria-label='Send']",
+                    "//span[@data-icon='send']",
+                ]:
+                    try:
+                        btn = WebDriverWait(self.driver, 5).until(
+                            EC.element_to_be_clickable((By.XPATH, sel))
+                        )
                         try:
-                            # Method 1: Regular click
-                            send_button.click()
-                            whatsapp_logger.info("Send button clicked with regular click")
-                            clicked = True
-                            break
-                        except:
-                            try:
-                                # Method 2: JavaScript click
-                                self.driver.execute_script("arguments[0].click();", send_button)
-                                whatsapp_logger.info("Send button clicked with JavaScript")
-                                clicked = True
-                                break
-                            except:
-                                try:
-                                    # Method 3: ActionChains click
-                                    from selenium.webdriver.common.action_chains import ActionChains
-                                    actions = ActionChains(self.driver)
-                                    actions.move_to_element(send_button).click().perform()
-                                    whatsapp_logger.info("Send button clicked with ActionChains")
-                                    clicked = True
-                                    break
-                                except:
-                                    continue
-                    except:
+                            btn.click()
+                        except Exception:
+                            self.driver.execute_script("arguments[0].click();", btn)
+                        whatsapp_logger.info(f"Send button clicked: {sel}")
+                        sent = True
+                        break
+                    except Exception:
                         continue
 
-                if not clicked:
-                    # Final fallback: Try Enter key
-                    whatsapp_logger.warning("Send button not found with any selector, trying Enter key as fallback...")
+                if not sent:
+                    # Press Enter — works when file preview has focus
                     from selenium.webdriver.common.action_chains import ActionChains
-                    actions = ActionChains(self.driver)
-                    actions.send_keys(Keys.ENTER).perform()
-                    whatsapp_logger.info("Pressed Enter key to send PDF")
+                    ActionChains(self.driver).send_keys(Keys.ENTER).perform()
+                    whatsapp_logger.info("Enter key pressed to send file")
 
                 # Wait for send to complete - OPTIMIZED
                 time.sleep(2)  # Reduced to 2s
@@ -736,6 +712,16 @@ class WhatsAppWebClient:
                 whatsapp_logger.info("Session recovered successfully!")
                 return True
             except:
+                # In hidden mode (background reminder loop) there is nobody to
+                # scan a QR code, so the blocking interactive login() would just
+                # hang for 300s and then fail. Bail out fast instead — the saved
+                # session is genuinely expired and needs a manual reconnect.
+                if not self.visible:
+                    whatsapp_logger.warning(
+                        "Session recovery failed in hidden mode - saved session "
+                        "expired, manual WhatsApp reconnect (QR scan) required"
+                    )
+                    return False
                 whatsapp_logger.warning("Session recovery failed - need to scan QR code again")
                 return self.login()
 
