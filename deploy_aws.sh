@@ -44,14 +44,14 @@ free -h
 echo "[4/8] Cloning repositories..."
 
 if [ ! -d "$APP_DIR" ]; then
-    git clone https://github.com/engrimran23/school-fee-app.git "$APP_DIR"
+    git clone -b school-app https://github.com/engrimran23/school-fee-sender.git "$APP_DIR"
 else
     echo "  App repo already exists, pulling latest..."
     git -C "$APP_DIR" pull
 fi
 
 if [ ! -d "$LICENSE_DIR" ]; then
-    git clone https://github.com/engrimran23/school-fee-sender.git "$LICENSE_DIR"
+    git clone -b main https://github.com/engrimran23/school-fee-sender.git "$LICENSE_DIR"
 else
     echo "  License server repo already exists, pulling latest..."
     git -C "$LICENSE_DIR" pull
