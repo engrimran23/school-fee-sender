@@ -4,3 +4,5 @@ SQLAlchemy>=2.0.0
 psycopg2-binary>=2.9.0     # PostgreSQL driver (production)
 cryptography>=42.0.0       # Ed25519 response signing (fake-server protection)
 gunicorn>=21.0.0           # production web server on Render
+itsdangerous>=2.1.0        # login token signing (URLSafeTimedSerializer)
+Werkzeug>=3.0.0            # password hashing
