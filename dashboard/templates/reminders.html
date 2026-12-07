@@ -1,0 +1,176 @@
+{% extends 'base.html' %}
+{% block title %}Auto Reminders{% endblock %}
+{% block content %}
+<h4 class="page-title"><i class="bi bi-bell-fill me-2"></i>Auto Fee Reminders</h4>
+
+<div class="row g-4">
+
+  <!-- Settings card -->
+  <div class="col-lg-5">
+    <div class="card">
+      <div class="card-header bg-white fw-semibold">
+        <i class="bi bi-gear-fill me-2"></i>Reminder Settings
+      </div>
+      <div class="card-body">
+        <form method="POST">
+
+          <!-- Master toggle -->
+          <div class="form-check form-switch mb-4">
+            <input class="form-check-input" type="checkbox" name="enabled" value="1"
+                   id="masterSwitch" {% if settings.enabled %}checked{% endif %}
+                   onchange="toggleAll(this.checked)">
+            <label class="form-check-label fw-bold fs-6" for="masterSwitch">
+              Enable Auto Reminders
+            </label>
+            <div class="text-muted small mt-1">
+              System checks every hour and sends WhatsApp reminders automatically
+            </div>
+          </div>
+
+          <div id="reminderSettings">
+
+            <!-- 3 Day reminder -->
+            <div class="card mb-3 border-primary">
+              <div class="card-header d-flex justify-content-between align-items-center py-2"
+                   style="background:#EFF6FF">
+                <span class="fw-semibold text-primary">
+                  <i class="bi bi-calendar3 me-1"></i>3 Days Before Due Date
+                </span>
+                <div class="form-check form-switch mb-0">
+                  <input class="form-check-input" type="checkbox" name="3day_enabled"
+                         value="1" {% if settings['3day'].enabled %}checked{% endif %}>
+                </div>
+              </div>
+              <div class="card-body">
+                <label class="form-label small text-muted">Message Template</label>
+                <textarea name="3day_message" class="form-control form-control-sm" rows="3">{{ settings['3day'].message }}</textarea>
+              </div>
+            </div>
+
+            <!-- Due today -->
+            <div class="card mb-3 border-warning">
+              <div class="card-header d-flex justify-content-between align-items-center py-2"
+                   style="background:#FFFBEB">
+                <span class="fw-semibold" style="color:#B45309">
+                  <i class="bi bi-exclamation-circle me-1"></i>Due Today
+                </span>
+                <div class="form-check form-switch mb-0">
+                  <input class="form-check-input" type="checkbox" name="due_enabled"
+                         value="1" {% if settings['due'].enabled %}checked{% endif %}>
+                </div>
+              </div>
+              <div class="card-body">
+                <label class="form-label small text-muted">Message Template</label>
+                <textarea name="due_message" class="form-control form-control-sm" rows="3">{{ settings['due'].message }}</textarea>
+              </div>
+            </div>
+
+            <!-- Overdue -->
+            <div class="card mb-3 border-danger">
+              <div class="card-header d-flex justify-content-between align-items-center py-2"
+                   style="background:#FFF5F5">
+                <span class="fw-semibold text-danger">
+                  <i class="bi bi-exclamation-triangle-fill me-1"></i>Overdue
+                </span>
+                <div class="form-check form-switch mb-0">
+                  <input class="form-check-input" type="checkbox" name="overdue_enabled"
+                         value="1" {% if settings['overdue'].enabled %}checked{% endif %}>
+                </div>
+              </div>
+              <div class="card-body">
+                <label class="form-label small text-muted">Message Template</label>
+                <textarea name="overdue_message" class="form-control form-control-sm" rows="3">{{ settings['overdue'].message }}</textarea>
+              </div>
+            </div>
+
+          </div>
+
+          <!-- Variables help -->
+          <div class="alert alert-light border small mb-3">
+            <strong>Available variables in messages:</strong><br>
+            <code>{student_name}</code> &nbsp;
+            <code>{class}</code> &nbsp;
+            <code>{due_date}</code> &nbsp;
+            <code>{amount}</code>
+          </div>
+
+          <button type="submit" class="btn btn-primary w-100">
+            <i class="bi bi-save me-1"></i>Save Settings
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- History card -->
+  <div class="col-lg-7">
+    <div class="card">
+      <div class="card-header bg-white d-flex justify-content-between align-items-center">
+        <span class="fw-semibold"><i class="bi bi-clock-history me-2"></i>Reminder History</span>
+        <span class="badge bg-secondary">{{ history|length }} records</span>
+      </div>
+      <div class="card-body p-0">
+        {% if history %}
+        <div style="max-height:600px;overflow-y:auto;">
+          <table class="table table-hover mb-0 table-sm">
+            <thead>
+              <tr>
+                <th>Student</th>
+                <th>Type</th>
+                <th>Status</th>
+                <th>Balance</th>
+                <th>Sent At</th>
+              </tr>
+            </thead>
+            <tbody>
+            {% for r in history %}
+            <tr>
+              <td>
+                <div class="fw-semibold">{{ r.name }}</div>
+                <div class="text-muted small">{{ r.class_name }} | {{ r.phone }}</div>
+              </td>
+              <td>
+                {% if r.type == '3day' %}
+                  <span class="badge bg-primary">3 Days Before</span>
+                {% elif r.type == 'due' %}
+                  <span class="badge bg-warning text-dark">Due Today</span>
+                {% else %}
+                  <span class="badge bg-danger">Overdue</span>
+                {% endif %}
+              </td>
+              <td>
+                {% if r.status == 'sent' %}
+                  <span class="badge bg-success">Sent</span>
+                {% else %}
+                  <span class="badge bg-danger">Failed</span>
+                {% endif %}
+              </td>
+              <td>Rs. {{ '{:,.0f}'.format(r.balance) }}</td>
+              <td class="small text-muted">{{ r.sent_at[:16] if r.sent_at else '—' }}</td>
+            </tr>
+            {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% else %}
+        <div class="text-center text-muted py-5">
+          <i class="bi bi-bell-slash fs-1 d-block mb-2"></i>
+          No reminders sent yet.<br>
+          <small>Reminders are checked every hour automatically.</small>
+        </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+function toggleAll(on) {
+  document.getElementById('reminderSettings').style.opacity = on ? '1' : '0.4';
+  document.getElementById('reminderSettings').style.pointerEvents = on ? '' : 'none';
+}
+toggleAll(document.getElementById('masterSwitch').checked);
+</script>
+{% endblock %}

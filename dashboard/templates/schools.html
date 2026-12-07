@@ -1,0 +1,380 @@
+{% extends 'base.html' %}
+{% block title %}Schools{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <h4 class="page-title mb-0"><i class="bi bi-building me-2"></i>Schools</h4>
+  <div class="d-flex gap-2">
+    <a href="{{ url_for('import_voucher') }}" class="btn btn-success"><i class="bi bi-file-earmark-arrow-up me-1"></i>Import from Voucher</a>
+  </div>
+</div>
+
+<!-- Drag-a-voucher hint -->
+<div class="alert alert-info py-2 mb-4" style="font-size:.9rem">
+  <i class="bi bi-info-circle me-2"></i>
+  <strong>Tip:</strong> Drag any fee voucher PDF directly onto a school card to instantly apply its exact layout to all future challans.
+</div>
+
+<div class="row g-4">
+{% for sid, p in schools.items() %}
+<div class="col-md-6">
+  <div class="card h-100 school-drop-card" data-sid="{{ sid }}" style="transition:all .2s">
+    <div class="card-header d-flex align-items-center gap-3" style="background:{{ p.header_color }};color:#fff" id="hdr-{{ sid }}">
+      <div style="width:52px;height:52px;border-radius:8px;overflow:hidden;background:#fff;
+                  display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+        <img src="{{ url_for('school_logo', sid=sid) }}" id="logoimg-{{ sid }}"
+             style="max-width:48px;max-height:48px;object-fit:contain;">
+      </div>
+      <strong class="flex-grow-1" id="name-{{ sid }}">{{ p.name }}</strong>
+      {% if p.voucher_template_pdf %}
+      <span class="badge bg-light text-success border border-success">
+        <i class="bi bi-file-earmark-check me-1"></i>Template Active
+      </span>
+      {% endif %}
+    </div>
+    <div class="card-body position-relative">
+      <!-- Drop overlay (shown while dragging) -->
+      <div class="drop-overlay d-none position-absolute top-0 start-0 w-100 h-100 rounded
+                  d-flex flex-column align-items-center justify-content-center"
+           style="background:rgba(37,99,235,.12);border:3px dashed #2563EB;z-index:10">
+        <i class="bi bi-file-earmark-arrow-down fs-1 text-primary"></i>
+        <div class="fw-bold text-primary mt-2">Drop voucher PDF here</div>
+      </div>
+
+      <p class="text-muted mb-1"><i class="bi bi-geo-alt me-1"></i><span id="addr-{{ sid }}">{{ p.address }}</span></p>
+      <p class="text-muted mb-1"><i class="bi bi-telephone me-1"></i><span id="phone-{{ sid }}">{{ p.phone }}</span></p>
+      <p class="text-muted mb-1"><i class="bi bi-envelope me-1"></i><span id="email-{{ sid }}">{{ p.email }}</span></p>
+      <hr>
+      <p class="mb-1"><strong>Bank:</strong> <span id="bank-{{ sid }}">{{ p.bank_name }}</span></p>
+      <p class="mb-1"><strong>Account:</strong> <span id="acct-{{ sid }}">{{ p.account_number }}</span></p>
+      <p class="mb-0"><strong>Title:</strong> <span id="title-{{ sid }}">{{ p.account_title }}</span></p>
+    </div>
+    <div class="card-footer bg-white d-flex gap-2">
+      <a href="{{ url_for('school_preview', sid=sid) }}" class="btn btn-outline-secondary btn-sm flex-grow-1" target="_blank">
+        <i class="bi bi-eye me-1"></i>Preview Challan
+      </a>
+    </div>
+  </div>
+</div>
+{% endfor %}
+</div>
+
+<!-- edit modal removed -->
+<div class="modal fade d-none" id="editModal" tabindex="-1">
+  <div class="modal-dialog modal-lg modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header" id="editModalHeader" style="background:#1E3A5F;color:#fff">
+        <h5 class="modal-title"><i class="bi bi-pencil-square me-2"></i>Edit School</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <form id="editForm" enctype="multipart/form-data">
+        <div class="modal-body p-0">
+
+          <!-- Nav tabs -->
+          <ul class="nav nav-tabs px-3 pt-2 bg-light border-bottom" id="editTabs">
+            <li class="nav-item">
+              <button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tab-basic" type="button">
+                <i class="bi bi-info-circle me-1"></i>Basic Info
+              </button>
+            </li>
+            <li class="nav-item">
+              <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-bank" type="button">
+                <i class="bi bi-bank me-1"></i>Bank Details
+              </button>
+            </li>
+            <li class="nav-item">
+              <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-appearance" type="button">
+                <i class="bi bi-palette me-1"></i>Appearance
+              </button>
+            </li>
+            <li class="nav-item">
+              <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-license" type="button">
+                <i class="bi bi-key me-1"></i>License
+              </button>
+            </li>
+          </ul>
+
+          <div class="tab-content p-4">
+
+            <!-- Basic Info -->
+            <div class="tab-pane fade show active" id="tab-basic">
+              <div class="row g-3">
+                <div class="col-12">
+                  <label class="form-label fw-semibold">School Name <span class="text-danger">*</span></label>
+                  <input name="name" id="e_name" class="form-control form-control-lg" required>
+                </div>
+                <div class="col-12">
+                  <label class="form-label fw-semibold">Address</label>
+                  <input name="address" id="e_address" class="form-control" placeholder="Street, City, Country">
+                </div>
+                <div class="col-md-6">
+                  <label class="form-label fw-semibold">Phone</label>
+                  <div class="input-group">
+                    <span class="input-group-text"><i class="bi bi-telephone"></i></span>
+                    <input name="phone" id="e_phone" class="form-control" placeholder="+92-51-1234567">
+                  </div>
+                </div>
+                <div class="col-md-6">
+                  <label class="form-label fw-semibold">Email</label>
+                  <div class="input-group">
+                    <span class="input-group-text"><i class="bi bi-envelope"></i></span>
+                    <input name="email" id="e_email" type="email" class="form-control" placeholder="admin@school.edu.pk">
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Bank Details -->
+            <div class="tab-pane fade" id="tab-bank">
+              <div class="row g-3">
+                <div class="col-12">
+                  <div class="alert alert-warning py-2" style="font-size:.85rem">
+                    <i class="bi bi-exclamation-triangle me-1"></i>
+                    These details appear on every fee challan sent to parents. Double-check before saving.
+                  </div>
+                </div>
+                <div class="col-md-4">
+                  <label class="form-label fw-semibold">Bank Name</label>
+                  <input name="bank_name" id="e_bank" class="form-control" placeholder="MCB / HBL / Meezan…">
+                </div>
+                <div class="col-md-4">
+                  <label class="form-label fw-semibold">Account Number</label>
+                  <input name="account_number" id="e_acct" class="form-control" placeholder="0123456789012">
+                </div>
+                <div class="col-md-4">
+                  <label class="form-label fw-semibold">Account Title</label>
+                  <input name="account_title" id="e_title" class="form-control" placeholder="SCHOOL NAME">
+                </div>
+              </div>
+            </div>
+
+            <!-- Appearance -->
+            <div class="tab-pane fade" id="tab-appearance">
+              <div class="row g-3">
+                <div class="col-md-6">
+                  <label class="form-label fw-semibold">Primary Colour <small class="text-muted">(table header)</small></label>
+                  <div class="input-group">
+                    <input type="color" name="primary_color" id="e_primary" class="form-control form-control-color"
+                           oninput="document.getElementById('e_primary_txt').value=this.value;updatePreview()">
+                    <input type="text" id="e_primary_txt" class="form-control" readonly style="max-width:110px">
+                  </div>
+                </div>
+                <div class="col-md-6">
+                  <label class="form-label fw-semibold">Header Colour <small class="text-muted">(school name bar)</small></label>
+                  <div class="input-group">
+                    <input type="color" name="header_color" id="e_header" class="form-control form-control-color"
+                           oninput="document.getElementById('e_header_txt').value=this.value;updatePreview()">
+                    <input type="text" id="e_header_txt" class="form-control" readonly style="max-width:110px">
+                  </div>
+                </div>
+                <div class="col-12">
+                  <label class="form-label fw-semibold">Live Preview</label>
+                  <div id="colorPreview" style="border-radius:8px;overflow:hidden;border:1px solid #e5e7eb;max-width:420px">
+                    <div id="previewHeader" style="padding:10px 16px;display:flex;align-items:center;gap:10px">
+                      <div style="width:36px;height:36px;background:#fff;border-radius:6px;display:flex;align-items:center;justify-content:center">
+                        <i class="bi bi-building" style="color:#666"></i>
+                      </div>
+                      <span id="previewName" style="color:#fff;font-weight:bold"></span>
+                    </div>
+                    <div id="previewBar" style="padding:6px 16px;text-align:center;color:#fff;font-size:.85rem">FEE CHALLAN</div>
+                  </div>
+                </div>
+                <div class="col-md-6">
+                  <label class="form-label fw-semibold">School Logo</label>
+                  <div class="d-flex align-items-center gap-3 mb-2">
+                    <div style="width:64px;height:64px;border-radius:8px;border:2px solid #e5e7eb;background:#f8faff;
+                                display:flex;align-items:center;justify-content:center;overflow:hidden">
+                      <img id="e_logoPreview" src="" style="max-width:60px;max-height:60px;object-fit:contain;display:none">
+                      <i id="e_logoIcon" class="bi bi-image text-muted fs-3"></i>
+                    </div>
+                    <small class="text-muted">PNG with transparent background recommended</small>
+                  </div>
+                  <input name="logo" type="file" class="form-control form-control-sm" accept="image/*" id="e_logoInput">
+                </div>
+              </div>
+            </div>
+
+            <!-- License -->
+            <div class="tab-pane fade" id="tab-license">
+              <div class="row g-3">
+                <div class="col-md-8">
+                  <label class="form-label fw-semibold">License Key</label>
+                  <input name="license_key" id="e_license" class="form-control font-monospace"
+                         placeholder="PTM-XXXX-XXXX-XXXX-XXXX">
+                </div>
+              </div>
+            </div>
+
+          </div><!-- /tab-content -->
+        </div><!-- /modal-body -->
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-primary px-4" id="editSaveBtn">
+            <i class="bi bi-save me-2"></i>Save Changes
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+// ── Current school being edited ───────────────────────────────────────────────
+let _editSid = '';
+
+function openEdit(sid, name, address, phone, email, bank, acct, title, primary, header, license) {
+  _editSid = sid;
+
+  document.getElementById('e_name').value    = name;
+  document.getElementById('e_address').value = address;
+  document.getElementById('e_phone').value   = phone;
+  document.getElementById('e_email').value   = email;
+  document.getElementById('e_bank').value    = bank;
+  document.getElementById('e_acct').value    = acct;
+  document.getElementById('e_title').value   = title;
+  document.getElementById('e_license').value = license;
+
+  document.getElementById('e_primary').value     = primary;
+  document.getElementById('e_primary_txt').value = primary;
+  document.getElementById('e_header').value      = header;
+  document.getElementById('e_header_txt').value  = header;
+
+  document.getElementById('previewName').textContent = name;
+  document.getElementById('editModalHeader').style.background = header;
+
+  // Reset logo preview
+  document.getElementById('e_logoPreview').style.display = 'none';
+  document.getElementById('e_logoIcon').style.display    = '';
+  document.getElementById('e_logoInput').value = '';
+
+  updatePreview();
+  new bootstrap.Modal(document.getElementById('editModal')).show();
+}
+
+function updatePreview() {
+  const h = document.getElementById('e_header').value;
+  const p = document.getElementById('e_primary').value;
+  const n = document.getElementById('e_name').value;
+  document.getElementById('previewHeader').style.background = h;
+  document.getElementById('previewBar').style.background    = p;
+  document.getElementById('previewName').textContent        = n;
+  document.getElementById('editModalHeader').style.background = h;
+}
+document.getElementById('e_name').addEventListener('input', updatePreview);
+
+// Logo file preview
+document.getElementById('e_logoInput').addEventListener('change', function(){
+  const file = this.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    const img = document.getElementById('e_logoPreview');
+    img.src = e.target.result;
+    img.style.display = 'block';
+    document.getElementById('e_logoIcon').style.display = 'none';
+  };
+  reader.readAsDataURL(file);
+});
+
+// ── Save form via fetch ───────────────────────────────────────────────────────
+document.getElementById('editForm').addEventListener('submit', function(e) {
+  e.preventDefault();
+  const btn = document.getElementById('editSaveBtn');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Saving…';
+
+  fetch(`/schools/${_editSid}/quick-edit`, { method: 'POST', body: new FormData(this) })
+    .then(r => r.json())
+    .then(data => {
+      btn.disabled = false;
+      btn.innerHTML = '<i class="bi bi-save me-2"></i>Save Changes';
+      if (data.ok) {
+        // Update card in-place without page reload
+        document.getElementById(`name-${_editSid}`).textContent  = document.getElementById('e_name').value;
+        document.getElementById(`addr-${_editSid}`).textContent  = document.getElementById('e_address').value;
+        document.getElementById(`phone-${_editSid}`).textContent = document.getElementById('e_phone').value;
+        document.getElementById(`email-${_editSid}`).textContent = document.getElementById('e_email').value;
+        document.getElementById(`bank-${_editSid}`).textContent  = document.getElementById('e_bank').value;
+        document.getElementById(`acct-${_editSid}`).textContent  = document.getElementById('e_acct').value;
+        document.getElementById(`title-${_editSid}`).textContent = document.getElementById('e_title').value;
+        document.getElementById(`hdr-${_editSid}`).style.background = data.header_color;
+        bootstrap.Modal.getInstance(document.getElementById('editModal')).hide();
+        showToast('School updated successfully.', 'success');
+      } else {
+        showToast('Error: ' + data.error, 'danger');
+      }
+    })
+    .catch(() => {
+      btn.disabled = false;
+      btn.innerHTML = '<i class="bi bi-save me-2"></i>Save Changes';
+      showToast('Save failed — please try again.', 'danger');
+    });
+});
+
+// ── Drag-drop voucher template ────────────────────────────────────────────────
+const cards = document.querySelectorAll('.school-drop-card');
+cards.forEach(card => {
+  const overlay = card.querySelector('.drop-overlay');
+  const sid = card.dataset.sid;
+
+  card.addEventListener('dragover', e => {
+    e.preventDefault();
+    overlay.classList.remove('d-none');
+    card.style.transform = 'scale(1.02)';
+  });
+  card.addEventListener('dragleave', e => {
+    if (!card.contains(e.relatedTarget)) {
+      overlay.classList.add('d-none');
+      card.style.transform = '';
+    }
+  });
+  card.addEventListener('drop', e => {
+    e.preventDefault();
+    overlay.classList.add('d-none');
+    card.style.transform = '';
+    const file = e.dataTransfer.files[0];
+    if (file && file.name.toLowerCase().endsWith('.pdf')) {
+      uploadTemplate(sid, file, card);
+    } else {
+      showToast('Please drop a PDF file.', 'danger');
+    }
+  });
+});
+
+function uploadTemplate(sid, file, card) {
+  const fd = new FormData();
+  fd.append('voucher_file', file);
+  const footer = card.querySelector('.card-footer');
+  const origHTML = footer.innerHTML;
+  footer.innerHTML = '<div class="text-center w-100 text-muted small py-1"><span class="spinner-border spinner-border-sm me-2"></span>Applying template…</div>';
+
+  fetch(`/schools/${sid}/update-template`, { method: 'POST', body: fd })
+    .then(r => r.json())
+    .then(data => {
+      footer.innerHTML = origHTML;
+      if (data.ok) {
+        showToast(`Template applied to "${data.name}" — all future challans will match this voucher.`, 'success');
+        setTimeout(() => location.reload(), 2000);
+      } else {
+        showToast('Error: ' + data.error, 'danger');
+      }
+    })
+    .catch(() => {
+      footer.innerHTML = origHTML;
+      showToast('Upload failed — please try again.', 'danger');
+    });
+}
+
+function showToast(msg, type) {
+  const t = document.createElement('div');
+  t.className = `alert alert-${type} position-fixed bottom-0 end-0 m-3 shadow`;
+  t.style.cssText = 'z-index:9999;max-width:420px;font-size:.9rem';
+  t.textContent = msg;
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 4000);
+}
+</script>
+{% endblock %}

@@ -1,0 +1,339 @@
+{% extends 'base.html' %}
+{% block title %}Owner Panel — License Manager{% endblock %}
+{% block content %}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <div>
+    <h4 class="page-title mb-1"><i class="bi bi-shield-fill-check me-2 text-primary"></i>Owner Panel</h4>
+    <p class="text-muted small mb-0">Engr. Muhammad Imran — Manage All School Licenses</p>
+  </div>
+  <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#generateModal">
+    <i class="bi bi-plus-circle me-1"></i> Generate New License
+  </button>
+</div>
+
+{% with messages = get_flashed_messages(with_categories=true) %}
+  {% for cat, msg in messages %}
+    <div class="alert alert-{{ 'success' if cat=='success' else 'danger' }} alert-dismissible fade show">
+      {{ msg }}<button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+  {% endfor %}
+{% endwith %}
+
+<!-- Stats Row -->
+<div class="row g-3 mb-4">
+  <div class="col-md-3">
+    <div class="card text-center py-3">
+      <div class="display-6 fw-bold text-primary">{{ licenses|length }}</div>
+      <div class="text-muted small">Total Schools</div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="card text-center py-3">
+      <div class="display-6 fw-bold text-success">{{ licenses|selectattr('status','eq','active')|list|length }}</div>
+      <div class="text-muted small">Active</div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="card text-center py-3">
+      <div class="display-6 fw-bold text-danger">{{ licenses|selectattr('status','in',['expired','suspended'])|list|length }}</div>
+      <div class="text-muted small">Expired / Suspended</div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="card text-center py-3">
+      <div class="display-6 fw-bold text-warning">{{ licenses|selectattr('days_left','lt',30)|selectattr('status','eq','active')|list|length }}</div>
+      <div class="text-muted small">Expiring Soon (&lt;30 days)</div>
+    </div>
+  </div>
+</div>
+
+<!-- Licenses Table -->
+<div class="card">
+  <div class="card-header bg-white fw-semibold">
+    <i class="bi bi-card-list me-2"></i>All School Licenses
+  </div>
+  <div class="card-body p-0">
+    {% if licenses %}
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead class="table-light">
+          <tr>
+            <th>School Name</th>
+            <th>Plan</th>
+            <th>Status</th>
+            <th>Expiry</th>
+            <th>Days Left</th>
+            <th>Admin Phone</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for lic in licenses %}
+          <tr>
+            <td>
+              <div class="fw-semibold">{{ lic.school_name }}</div>
+              <div class="text-muted small font-monospace">{{ lic.license_key }}</div>
+            </td>
+            <td><span class="badge bg-secondary">{{ lic.plan_type|capitalize }}</span></td>
+            <td>
+              {% if lic.status == 'active' %}
+                <span class="badge bg-success"><i class="bi bi-check-circle me-1"></i>Active</span>
+              {% elif lic.status == 'suspended' %}
+                <span class="badge bg-dark"><i class="bi bi-slash-circle me-1"></i>Suspended</span>
+              {% elif lic.status == 'expired' %}
+                <span class="badge bg-danger"><i class="bi bi-x-circle me-1"></i>Expired</span>
+              {% else %}
+                <span class="badge bg-secondary">{{ lic.status }}</span>
+              {% endif %}
+            </td>
+            <td>{{ lic.expiry_date }}</td>
+            <td>
+              {% if lic.days_left <= 0 %}
+                <span class="text-danger fw-bold">Expired</span>
+              {% elif lic.days_left <= 7 %}
+                <span class="text-danger fw-bold">{{ lic.days_left }} days</span>
+              {% elif lic.days_left <= 30 %}
+                <span class="text-warning fw-bold">{{ lic.days_left }} days</span>
+              {% else %}
+                <span class="text-success">{{ lic.days_left }} days</span>
+              {% endif %}
+            </td>
+            <td><span class="small">{{ lic.admin_phone }}</span></td>
+            <td>
+              <div class="d-flex gap-1 flex-wrap">
+                <!-- Download -->
+                <a href="{{ url_for('owner_download', filename=lic.filename) }}"
+                   class="btn btn-sm btn-outline-primary" title="Download license file">
+                  <i class="bi bi-download"></i>
+                </a>
+                <!-- Suspend / Activate toggle -->
+                {% if lic.status == 'suspended' %}
+                  <button class="btn btn-sm btn-success" title="Activate client"
+                          onclick="openActivate('{{ lic.filename }}','{{ lic.school_name }}','{{ lic.expiry_date }}')">
+                    <i class="bi bi-check-circle"></i>
+                  </button>
+                {% else %}
+                  <button class="btn btn-sm btn-dark" title="Suspend client"
+                          onclick="openSuspend('{{ lic.filename }}','{{ lic.school_name }}')">
+                    <i class="bi bi-slash-circle"></i>
+                  </button>
+                {% endif %}
+                <!-- Send Warning -->
+                <button class="btn btn-sm btn-warning" title="Send warning via WhatsApp"
+                        onclick="openWarning('{{ lic.filename }}','{{ lic.school_name }}','{{ lic.admin_phone }}')">
+                  <i class="bi bi-exclamation-triangle"></i>
+                </button>
+                <!-- Renew -->
+                <button class="btn btn-sm btn-outline-secondary" title="Renew license"
+                        onclick="openRenew('{{ lic.filename }}','{{ lic.school_name }}')">
+                  <i class="bi bi-arrow-clockwise"></i>
+                </button>
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="text-center py-5 text-muted">
+      <i class="bi bi-folder2-open display-4 d-block mb-3"></i>
+      No licenses found.<br>
+      <small>Generate a license to get started.</small>
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+<!-- ── Generate New License Modal ── -->
+<div class="modal fade" id="generateModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title"><i class="bi bi-plus-circle me-2"></i>Generate New License</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <form method="POST" action="{{ url_for('owner_generate') }}">
+        <div class="modal-body">
+          <div class="mb-3">
+            <label class="form-label fw-semibold">School Name <span class="text-danger">*</span></label>
+            <input type="text" name="school_name" class="form-control" required placeholder="e.g. Al-Noor School">
+            <div class="form-text">Must be exact — license key is tied to this name.</div>
+          </div>
+          <div class="mb-3">
+            <label class="form-label fw-semibold">Admin WhatsApp Number <span class="text-danger">*</span></label>
+            <input type="text" name="admin_phone" class="form-control" required placeholder="+923001234567">
+          </div>
+          <div class="mb-3">
+            <label class="form-label fw-semibold">Plan Type <span class="text-danger">*</span></label>
+            <select name="plan_type" class="form-select" required>
+              <option value="yearly">Yearly (365 days) — Rs. 50,000</option>
+              <option value="monthly">Monthly (30 days) — Rs. 5,000</option>
+              <option value="trial">Trial (7 days) — Free</option>
+            </select>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-primary"><i class="bi bi-check-circle me-1"></i>Generate & Save</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- ── Renew License Modal ── -->
+<div class="modal fade" id="renewModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title"><i class="bi bi-arrow-clockwise me-2"></i>Renew License</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <form method="POST" action="{{ url_for('owner_renew') }}">
+        <input type="hidden" name="filename" id="renewFilename">
+        <div class="modal-body">
+          <div class="alert alert-info small">
+            <i class="bi bi-info-circle me-1"></i>
+            Renewing will extend the expiry date and set status to <strong>active</strong>.
+          </div>
+          <div class="mb-3">
+            <label class="form-label fw-semibold">School</label>
+            <input type="text" id="renewSchoolName" class="form-control" readonly>
+          </div>
+          <div class="mb-3">
+            <label class="form-label fw-semibold">New Plan</label>
+            <select name="plan_type" class="form-select">
+              <option value="yearly">Yearly (365 days) — Rs. 50,000</option>
+              <option value="monthly">Monthly (30 days) — Rs. 5,000</option>
+              <option value="trial">Trial (7 days)</option>
+            </select>
+          </div>
+          <div class="mb-3">
+            <label class="form-label fw-semibold">Transaction Reference</label>
+            <input type="text" name="transaction_ref" class="form-control" placeholder="JazzCash / Bank ref no.">
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-warning"><i class="bi bi-arrow-clockwise me-1"></i>Renew</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- ── Suspend Client Modal ── -->
+<div class="modal fade" id="suspendModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header border-0 pb-0">
+        <h5 class="modal-title text-danger"><i class="bi bi-slash-circle me-2"></i>Suspend Client</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <form method="POST" id="suspendForm">
+        <div class="modal-body">
+          <p class="text-muted small">Suspending will immediately block all challan sending for this school.</p>
+          <div class="alert alert-danger py-2 small">
+            <strong id="suspendSchoolName"></strong> will lose access immediately.
+          </div>
+          <div class="form-check">
+            <input class="form-check-input" type="checkbox" name="notify" value="1" id="suspendNotify" checked>
+            <label class="form-check-label small" for="suspendNotify">
+              Send WhatsApp suspension notice to school
+            </label>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-danger"><i class="bi bi-slash-circle me-1"></i>Suspend</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- ── Activate Client Modal ── -->
+<div class="modal fade" id="activateModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header border-0 pb-0">
+        <h5 class="modal-title text-success"><i class="bi bi-check-circle me-2"></i>Activate Client</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <form method="POST" id="activateForm">
+        <div class="modal-body">
+          <p class="text-muted small">This will restore the school's access to challan sending.</p>
+          <div class="alert alert-success py-2 small">
+            <strong id="activateSchoolName"></strong> will be reactivated.
+          </div>
+          <div class="form-check">
+            <input class="form-check-input" type="checkbox" name="notify" value="1" id="activateNotify" checked>
+            <label class="form-check-label small" for="activateNotify">
+              Send WhatsApp reactivation notice to school
+            </label>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-success"><i class="bi bi-check-circle me-1"></i>Activate</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- ── Send Warning Modal ── -->
+<div class="modal fade" id="warningModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header border-0 pb-0">
+        <h5 class="modal-title text-warning"><i class="bi bi-exclamation-triangle me-2"></i>Send Custom Warning</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <form method="POST" action="{{ url_for('owner_send_warning') }}">
+        <input type="hidden" name="filename" id="warningFilename">
+        <div class="modal-body">
+          <p class="text-muted small mb-1">Send a message directly to <strong id="warningSchoolName"></strong> via WhatsApp (<span id="warningPhone" class="font-monospace"></span>).</p>
+          <textarea name="warning_message" class="form-control mt-2" rows="5"
+                    placeholder="Type your warning or notice here…" required></textarea>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-warning"><i class="bi bi-send me-1"></i>Send via WhatsApp</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+{% endblock %}
+{% block scripts %}
+<script>
+function openRenew(filename, schoolName) {
+  document.getElementById('renewFilename').value = filename;
+  document.getElementById('renewSchoolName').value = schoolName;
+  new bootstrap.Modal(document.getElementById('renewModal')).show();
+}
+
+function openSuspend(filename, schoolName) {
+  document.getElementById('suspendForm').action = '/owner/suspend/' + filename;
+  document.getElementById('suspendSchoolName').textContent = schoolName;
+  new bootstrap.Modal(document.getElementById('suspendModal')).show();
+}
+
+function openActivate(filename, schoolName, expiryDate) {
+  document.getElementById('activateForm').action = '/owner/activate/' + filename;
+  document.getElementById('activateSchoolName').textContent = schoolName;
+  new bootstrap.Modal(document.getElementById('activateModal')).show();
+}
+
+function openWarning(filename, schoolName, phone) {
+  document.getElementById('warningFilename').value = filename;
+  document.getElementById('warningSchoolName').textContent = schoolName;
+  document.getElementById('warningPhone').textContent = phone;
+  new bootstrap.Modal(document.getElementById('warningModal')).show();
+}
+</script>
+{% endblock %}

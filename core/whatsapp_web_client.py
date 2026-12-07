@@ -118,10 +118,16 @@ class WhatsAppWebClient:
             chrome_options.add_argument("--disable-extensions")
             chrome_options.add_argument("--window-size=1280,900")
 
-            # Hidden by default — only show window when scanning QR code
+            # Hidden by default — only show window when scanning QR code.
             if self.visible:
                 chrome_options.add_argument("--window-position=100,50")
             else:
+                # Run truly in the background. Minimising / off-screen
+                # positioning was NOT reliable — Windows kept surfacing the
+                # Chrome window over the app while sending fee slips.
+                # --headless=new keeps Chrome off the screen entirely while
+                # still driving WhatsApp Web from the saved session.
+                chrome_options.add_argument("--headless=new")
                 chrome_options.add_argument("--window-position=-32000,-32000")
 
             # Disable automation flags
@@ -171,6 +177,17 @@ class WhatsAppWebClient:
                         )
                 else:
                     raise
+
+            # Keep Chrome out of the way when running in background (sending/
+            # reminders). The off-screen --window-position arg alone is not
+            # reliable — Windows often clamps the window back onto the visible
+            # monitor, so the fee-slip send flashes a Chrome window. Minimising
+            # after launch reliably keeps it off the foreground.
+            if not self.visible:
+                try:
+                    self.driver.minimize_window()
+                except Exception as e:
+                    whatsapp_logger.warning(f"Could not minimize Chrome window: {e}")
 
             whatsapp_logger.info("Chrome driver initialized successfully")
             return True
@@ -284,47 +301,51 @@ class WhatsAppWebClient:
                     except:
                         pass
 
-                # Try to find any contenteditable div
+                # The message composer lives inside <footer>. Scoping to the
+                # footer avoids grabbing the top search box (also a
+                # contenteditable), which is what caused 'element not
+                # interactable' — the code typed into the wrong, unfocusable box.
                 message_box = None
-
-                # Method 1: Find by data-tab attribute (most reliable for current WhatsApp)
-                try:
-                    message_box = self.driver.find_element(By.XPATH, "//div[@contenteditable='true'][@data-tab='10']")
-                    whatsapp_logger.info("Found message box with data-tab='10'")
-                except:
+                from selenium.webdriver.support.ui import WebDriverWait as _Wait
+                from selenium.webdriver.support import expected_conditions as _EC
+                composer_selectors = [
+                    "//footer//div[@contenteditable='true'][@data-tab='10']",
+                    "//div[@contenteditable='true'][@data-tab='10']",
+                    "//footer//div[@contenteditable='true'][@role='textbox']",
+                    "//footer//div[@contenteditable='true' and @data-lexical-editor='true']",
+                    "//footer//div[@contenteditable='true']",
+                    "//div[@contenteditable='true'][@title='Type a message']",
+                ]
+                for sel in composer_selectors:
                     try:
-                        # Method 2: Find by role and contenteditable
-                        message_box = self.driver.find_element(By.XPATH, "//div[@contenteditable='true'][@role='textbox']")
-                        whatsapp_logger.info("Found message box by role='textbox'")
+                        # Wait until the box is actually visible/interactable,
+                        # not merely present in the DOM.
+                        message_box = _Wait(self.driver, 4).until(
+                            _EC.visibility_of_element_located((By.XPATH, sel))
+                        )
+                        whatsapp_logger.info(f"Found message box: {sel}")
+                        break
                     except:
-                        try:
-                            # Method 3: Find by data-lexical-editor (newer WhatsApp versions)
-                            message_box = self.driver.find_element(By.XPATH, "//div[@contenteditable='true' and @data-lexical-editor='true']")
-                            whatsapp_logger.info("Found message box by data-lexical-editor")
-                        except:
-                            try:
-                                # Method 4: Find by title attribute
-                                message_box = self.driver.find_element(By.XPATH, "//div[@contenteditable='true'][@title='Type a message']")
-                                whatsapp_logger.info("Found message box by title")
-                            except:
-                                try:
-                                    # Method 5: Find any contenteditable div with specific parent
-                                    message_box = self.driver.find_element(By.XPATH, "//div[@contenteditable='true' and contains(@class, 'lexical')]")
-                                    whatsapp_logger.info("Found message box by lexical class")
-                                except:
-                                    try:
-                                        # Method 6: Find by searching for p tag inside contenteditable
-                                        message_box = self.driver.find_element(By.XPATH, "//div[@contenteditable='true']//p")
-                                        message_box = message_box.find_element(By.XPATH, "..")
-                                        whatsapp_logger.info("Found message box via p tag parent")
-                                    except:
-                                        pass
+                        message_box = None
+                        continue
 
                 if not message_box:
                     raise Exception("Could not find message input box after trying all methods")
 
-                # Type message (line by line to preserve formatting)
+                # Focus the composer before typing (scroll into view + click).
+                # Resolves 'element not interactable' on a freshly loaded chat.
                 from selenium.webdriver.common.keys import Keys
+                try:
+                    self.driver.execute_script("arguments[0].scrollIntoView(true);", message_box)
+                    message_box.click()
+                except Exception:
+                    try:
+                        self.driver.execute_script("arguments[0].focus();", message_box)
+                    except Exception:
+                        pass
+                time.sleep(0.3)
+
+                # Type message (line by line to preserve formatting)
                 lines = message.split('\n')
                 for i, line in enumerate(lines):
                     message_box.send_keys(line)

@@ -1,0 +1,321 @@
+{% extends 'base.html' %}
+{% block title %}Fee Collection{% endblock %}
+{% block content %}
+<h4 class="page-title"><i class="bi bi-receipt-cutoff me-2"></i>Fee Collection</h4>
+
+<!-- Detection methods banner -->
+<div class="row g-3 mb-4">
+  <div class="col-md-4">
+    <div class="card border-0 p-3" style="background:#f0fdf4;border-left:4px solid #22c55e !important;border-left-style:solid;">
+      <div class="d-flex align-items-center gap-2 mb-1">
+        <i class="bi bi-camera-fill text-success fs-5"></i>
+        <span class="fw-bold small">Screenshot Auto-Detect</span>
+        <span class="badge bg-success ms-auto">ON</span>
+      </div>
+      <div class="text-muted small">Parent sends payment screenshot on WhatsApp → system auto-marks paid every 10 min.</div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="card border-0 p-3" style="background:#eff6ff;border-left:4px solid #3b82f6 !important;border-left-style:solid;">
+      <div class="d-flex align-items-center gap-2 mb-1">
+        <i class="bi bi-hash text-primary fs-5"></i>
+        <span class="fw-bold small">Reference Code Detect</span>
+        <span class="badge bg-primary ms-auto">ON</span>
+      </div>
+      <div class="text-muted small">Parent replies with <code>PAY-501-MAY26</code> → exact fee record matched automatically.</div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="card border-0 p-3" style="background:#fefce8;border-left:4px solid #eab308 !important;border-left-style:solid;">
+      <div class="d-flex align-items-center gap-2 mb-1">
+        <i class="bi bi-person-badge-fill text-warning fs-5"></i>
+        <span class="fw-bold small">Manual (This Form)</span>
+        <span class="badge bg-warning text-dark ms-auto">Cash/Counter</span>
+      </div>
+      <div class="text-muted small">Staff records cash/counter payment here → fee immediately marked paid.</div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-4">
+
+  <!-- ── Collection Form ── -->
+  <div class="col-md-5">
+    <div class="card">
+      <div class="card-header bg-white fw-semibold">
+        <i class="bi bi-person-check me-2 text-success"></i>Record Manual Payment
+      </div>
+      <div class="card-body">
+
+        <!-- Step 1: Roll number lookup -->
+        <div class="mb-3">
+          <label class="form-label">Roll Number <span class="text-danger">*</span></label>
+          <div class="input-group">
+            <input type="text" id="rollInput" class="form-control"
+                   placeholder="Enter roll number…" autocomplete="off">
+            <button class="btn btn-outline-secondary" type="button" onclick="lookupStudent()">
+              <i class="bi bi-search"></i>
+            </button>
+          </div>
+          <div id="lookupMsg" class="form-text mt-1"></div>
+        </div>
+
+        <!-- Student info -->
+        <div id="studentInfo" class="d-none mb-3 p-3 rounded" style="background:#f8faff;border:1px solid #dbeafe;">
+          <div class="d-flex align-items-center gap-2 mb-1">
+            <i class="bi bi-person-fill text-primary"></i>
+            <strong id="sName"></strong>
+            <span class="badge bg-secondary ms-1" id="sClass"></span>
+          </div>
+          <div class="small text-muted"><i class="bi bi-telephone me-1"></i><span id="sPhone"></span></div>
+        </div>
+
+        <!-- Step 2: Pick fee record -->
+        <div id="feeRecordsSection" class="d-none mb-3">
+          <label class="form-label fw-semibold">Select Fee Month <span class="text-danger">*</span></label>
+          <div id="feeRecordsList" class="d-flex flex-column gap-2"></div>
+          <div id="noRecords" class="d-none alert alert-success py-2 small">
+            <i class="bi bi-check-circle-fill me-1"></i>
+            All fees are <strong>paid</strong>. No reminders being sent to this parent.
+          </div>
+        </div>
+
+        <!-- Step 3: Payment details -->
+        <form method="POST" id="paymentForm" class="d-none">
+          <input type="hidden" name="roll_number" id="fRoll">
+          <input type="hidden" name="fee_record_id" id="fRecordId">
+
+          <div class="alert alert-primary py-2 small mb-3" id="selectedAlert">
+            <i class="bi bi-calendar-check me-1"></i>
+            Collecting for: <strong id="selectedLabel"></strong>
+            <span class="float-end font-monospace small" id="selectedRef"></span>
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label">Amount Collected (Rs.) <span class="text-danger">*</span></label>
+            <input name="amount" id="fAmount" type="number" step="1"
+                   class="form-control form-control-lg fw-bold" required placeholder="0">
+            <div class="form-text">Outstanding: <strong id="outstandingHint" class="text-danger"></strong></div>
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label">Collection Date <span class="text-danger">*</span></label>
+            <input name="payment_date" type="date" class="form-control" value="{{ now }}" required>
+          </div>
+
+          <div class="row g-2 mb-3">
+            <div class="col">
+              <label class="form-label">Payment Method</label>
+              <select name="payment_method" class="form-select">
+                <option value="Cash" selected>Cash</option>
+                <option value="JazzCash">JazzCash</option>
+                <option value="EasyPaisa">EasyPaisa</option>
+                <option value="Bank Transfer">Bank Transfer</option>
+                <option value="Cheque">Cheque</option>
+                <option value="Online">Online</option>
+              </select>
+            </div>
+            <div class="col">
+              <label class="form-label">Receipt No.</label>
+              <input name="receipt_number" class="form-control" placeholder="Optional">
+            </div>
+          </div>
+
+          <!-- WhatsApp receipt -->
+          <div class="card mb-3 border-success">
+            <div class="card-body py-2 px-3">
+              <div class="form-check form-switch d-flex align-items-center gap-2">
+                <input class="form-check-input" type="checkbox" name="send_receipt"
+                       value="1" id="sendReceiptSwitch" checked style="width:2.5em;height:1.3em;">
+                <label class="form-check-label fw-semibold small" for="sendReceiptSwitch">
+                  <i class="bi bi-whatsapp text-success me-1"></i>
+                  Send WhatsApp receipt to parent
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <button type="submit" class="btn btn-success w-100 btn-lg">
+            <i class="bi bi-check-circle me-2"></i>Mark as Paid & Stop Reminders
+          </button>
+          <button type="button" class="btn btn-link w-100 btn-sm mt-1 text-muted"
+                  onclick="resetForm()">
+            <i class="bi bi-arrow-left me-1"></i>Look up another student
+          </button>
+        </form>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Recent Collections ── -->
+  <div class="col-md-7">
+    <div class="card">
+      <div class="card-header bg-white fw-semibold">
+        <i class="bi bi-clock-history me-2"></i>Recent Manual Collections ({{ payments|length }})
+      </div>
+      <div class="card-body p-0">
+        <div class="table-responsive">
+          <table class="table table-hover mb-0 align-middle small">
+            <thead><tr>
+              <th class="ps-3">Student</th>
+              <th>Amount</th>
+              <th>Date</th>
+              <th>Month</th>
+              <th>Method</th>
+              <th>Ref Code</th>
+              <th>Status</th>
+              <th></th>
+            </tr></thead>
+            <tbody>
+            {% for p in payments %}
+            <tr>
+              <td class="ps-3">
+                <strong>{{ p.name }}</strong>
+                <div class="text-muted" style="font-size:.75rem">{{ p.class_name }} · {{ p.roll_number }}</div>
+              </td>
+              <td class="fw-bold text-success">Rs. {{ '{:,.0f}'.format(p.amount) }}</td>
+              <td>{{ p.date[:10] if p.date else '—' }}</td>
+              <td>
+                {% if p.month %}
+                  {{ ['','Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][p.month|int] }}
+                  {{ p.year }}
+                {% else %}—{% endif %}
+              </td>
+              <td>{{ p.method or '—' }}</td>
+              <td>
+                {% if p.challan_ref %}
+                  <code class="small">{{ p.challan_ref }}</code>
+                {% else %}—{% endif %}
+              </td>
+              <td>
+                {% if p.fee_status == 'paid' %}
+                  <span class="badge bg-success"><i class="bi bi-check-circle me-1"></i>Paid</span>
+                {% elif p.fee_status == 'partial' %}
+                  <span class="badge bg-warning text-dark">Partial</span>
+                {% else %}
+                  <span class="badge bg-secondary">—</span>
+                {% endif %}
+              </td>
+              <td>
+                <a href="{{ url_for('fee_receipt', payment_id=p.pay_id) }}"
+                   class="btn btn-sm btn-outline-primary" target="_blank" title="Print Receipt">
+                  <i class="bi bi-printer"></i>
+                </a>
+              </td>
+            </tr>
+            {% else %}
+            <tr><td colspan="7" class="text-center text-muted py-4">No manual collections recorded yet.</td></tr>
+            {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+const MONTHS = ['','Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+
+function lookupStudent() {
+  const roll = document.getElementById('rollInput').value.trim();
+  if (!roll) return;
+  const msg = document.getElementById('lookupMsg');
+  msg.innerHTML = '<span class="text-muted"><i class="bi bi-hourglass-split me-1"></i>Looking up…</span>';
+
+  fetch(`/api/student-unpaid/${encodeURIComponent(roll)}`)
+    .then(r => r.json())
+    .then(data => {
+      if (!data.found) {
+        msg.innerHTML = '<span class="text-danger"><i class="bi bi-x-circle me-1"></i>No student found.</span>';
+        hideAll(); return;
+      }
+      msg.innerHTML = '';
+      document.getElementById('sName').textContent  = data.name;
+      document.getElementById('sClass').textContent = data.class;
+      document.getElementById('sPhone').textContent = data.phone;
+      document.getElementById('studentInfo').classList.remove('d-none');
+      document.getElementById('fRoll').value = roll;
+
+      const listEl    = document.getElementById('feeRecordsList');
+      const noRecEl   = document.getElementById('noRecords');
+      const sectionEl = document.getElementById('feeRecordsSection');
+      sectionEl.classList.remove('d-none');
+      listEl.innerHTML = '';
+
+      if (data.records.length === 0) {
+        noRecEl.classList.remove('d-none');
+        listEl.classList.add('d-none');
+        document.getElementById('paymentForm').classList.add('d-none');
+        return;
+      }
+      noRecEl.classList.add('d-none');
+      listEl.classList.remove('d-none');
+
+      data.records.forEach(rec => {
+        const mName = MONTHS[rec.month] || rec.month;
+        const badge = rec.status === 'overdue'
+          ? '<span class="badge bg-danger ms-1">Overdue</span>'
+          : '<span class="badge bg-warning text-dark ms-1">Due</span>';
+        const refBadge = rec.challan_ref
+          ? `<code class="small ms-1">${rec.challan_ref}</code>` : '';
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'btn btn-outline-success text-start w-100 py-2 px-3';
+        btn.style.borderRadius = '10px';
+        btn.innerHTML = `
+          <div class="d-flex justify-content-between align-items-center">
+            <div>
+              <strong>${mName} ${rec.year}</strong>${badge}${refBadge}
+              <div class="small text-muted mt-1">Due: ${rec.due_date || '—'}</div>
+            </div>
+            <div class="text-end">
+              <div class="fw-bold text-danger">Rs. ${rec.outstanding.toLocaleString()}</div>
+              <div class="small text-muted">outstanding</div>
+            </div>
+          </div>`;
+        btn.onclick = () => selectFee(rec, `${mName} ${rec.year}`, btn);
+        listEl.appendChild(btn);
+      });
+    })
+    .catch(() => { msg.innerHTML = '<span class="text-danger">Lookup failed. Try again.</span>'; });
+}
+
+function selectFee(rec, label, btn) {
+  document.querySelectorAll('#feeRecordsList .btn').forEach(b => {
+    b.classList.remove('btn-success');
+    b.classList.add('btn-outline-success');
+  });
+  btn.classList.remove('btn-outline-success');
+  btn.classList.add('btn-success');
+
+  document.getElementById('fRecordId').value      = rec.id;
+  document.getElementById('fAmount').value         = Math.round(rec.outstanding);
+  document.getElementById('outstandingHint').textContent = 'Rs. ' + rec.outstanding.toLocaleString();
+  document.getElementById('selectedLabel').textContent   = label + ' — Rs. ' + rec.outstanding.toLocaleString();
+  document.getElementById('selectedRef').textContent     = rec.challan_ref || '';
+  document.getElementById('paymentForm').classList.remove('d-none');
+  document.getElementById('paymentForm').scrollIntoView({behavior:'smooth', block:'nearest'});
+}
+
+function hideAll() {
+  document.getElementById('studentInfo').classList.add('d-none');
+  document.getElementById('feeRecordsSection').classList.add('d-none');
+  document.getElementById('paymentForm').classList.add('d-none');
+}
+
+function resetForm() {
+  document.getElementById('rollInput').value = '';
+  document.getElementById('lookupMsg').innerHTML = '';
+  hideAll();
+}
+
+document.getElementById('rollInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter') { e.preventDefault(); lookupStudent(); }
+});
+</script>
+{% endblock %}

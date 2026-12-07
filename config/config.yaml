@@ -1,0 +1,39 @@
+# Challan Template Configuration
+challan_template:
+  header: "🏫 SCHOOL FEE CHALLAN"
+  footer: "Thank you for your prompt payment!"
+  include_logo: false
+  include_qr_code: false
+
+# Validation Rules
+validation_rules:
+  phone_country_code: "+92"
+  min_fee_amount: 0
+  max_fee_amount: 100000
+  date_format: "%Y-%m-%d"
+
+# WhatsApp Settings
+whatsapp_settings:
+  rate_limit: 80              # messages per minute
+  retry_delay: 300            # seconds between retries
+  timeout: 30                 # request timeout in seconds
+  max_message_length: 4096    # WhatsApp message limit
+
+# Scheduling (if enabled)
+scheduling:
+  reminder_days: [7, 3, 1]    # Days before due date to send reminders
+  run_time: "09:00"           # Daily run time (HH:MM)
+  timezone: "Asia/Karachi"
+
+# Late Fee Configuration
+late_fee:
+  enabled: true
+  percentage: 0.05            # 5% late fee
+  grace_period_days: 0        # Days after due date before applying late fee
+
+# Logging
+logging:
+  console_level: "INFO"
+  file_level: "DEBUG"
+  max_file_size_mb: 10
+  backup_count: 5

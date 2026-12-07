@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Fee Sender">
+<meta name="theme-color" content="#075E54">
+<meta name="description" content="School Fee Management & WhatsApp Challan Sender">
+<title>Fee Sender</title>
+<link rel="manifest" href="/static/manifest.json">
+<link rel="shortcut icon" href="/favicon.ico">
+<link rel="apple-touch-icon" href="/static/icon-192.png">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+<style>
+* { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+
+:root {
+  --wa-dark:    #075E54;
+  --wa-mid:     #128C7E;
+  --wa-green:   #25D366;
+  --wa-light:   #DCF8C6;
+  --wa-bg:      #F0F2F5;
+  --wa-white:   #FFFFFF;
+  --wa-gray:    #667781;
+  --wa-border:  #E9EDEF;
+  --wa-text:    #111B21;
+  --wa-sub:     #667781;
+  --wa-blue:    #53BDEB;
+  --wa-red:     #FF3B30;
+  --wa-amber:   #FFA500;
+  --nav-h:      58px;
+  --top-h:      56px;
+}
+
+html, body {
+  height: 100%; background: var(--wa-bg);
+  font-family: -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif;
+  color: var(--wa-text); font-size: 15px;
+  overflow-x: hidden;
+}
+
+/* ── Top Header (WhatsApp style) ── */
+.wa-header {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 200;
+  background: var(--wa-dark);
+  height: var(--top-h);
+  display: flex; align-items: center;
+  padding: 0 16px; gap: 12px;
+}
+.wa-header .app-title  { color:#fff; font-size:1.22rem; font-weight:600; flex:1; }
+.wa-header .app-sub    { color:rgba(255,255,255,.75); font-size:.72rem; margin-top:1px; }
+.wa-header .hdr-icons  { display:flex; gap:4px; }
+.wa-header .hdr-icon   {
+  color:#fff; font-size:1.35rem; padding:8px;
+  border-radius:50%; cursor:pointer;
+  transition: background .15s;
+}
+.wa-header .hdr-icon:active { background:rgba(255,255,255,.15); }
+.wa-header .license-dot {
+  width:10px; height:10px; border-radius:50%;
+  border:2px solid var(--wa-dark);
+  position:absolute; bottom:12px; right:12px;
+}
+
+/* ── Tab Bar (below header, WhatsApp tabs) ── */
+.wa-tabs {
+  position: fixed; top: var(--top-h); left:0; right:0; z-index:199;
+  background: var(--wa-dark);
+  display: flex; border-bottom:2px solid transparent;
+}
+.wa-tab {
+  flex:1; text-align:center; padding:12px 4px 10px;
+  color:rgba(255,255,255,.7); font-size:.75rem; font-weight:600;
+  letter-spacing:.04em; text-transform:uppercase;
+  cursor:pointer; text-decoration:none;
+  border-bottom:2px solid transparent;
+  transition:color .15s;
+}
+.wa-tab.active       { color:#fff; border-bottom-color:#fff; }
+.wa-tab i            { display:block; font-size:1.15rem; margin-bottom:2px; }
+
+/* ── Main scroll area ── */
+.wa-body {
+  margin-top: calc(var(--top-h) + 46px);
+  padding-bottom: calc(var(--nav-h) + 12px);
+  min-height: calc(100vh - var(--top-h) - 46px);
+}
+
+/* ── Search bar ── */
+.wa-search {
+  background: var(--wa-white);
+  margin: 8px 10px 4px;
+  border-radius: 8px;
+  display: flex; align-items: center; gap: 8px;
+  padding: 8px 14px;
+  box-shadow: 0 1px 3px rgba(0,0,0,.08);
+}
+.wa-search i { color:var(--wa-gray); font-size:1.1rem; }
+.wa-search input {
+  border:none; outline:none; flex:1;
+  font-size:.92rem; color:var(--wa-text); background:transparent;
+}
+.wa-search input::placeholder { color:var(--wa-gray); }
+
+/* ── Section label ── */
+.wa-section-label {
+  font-size:.73rem; font-weight:700; color:var(--wa-gray);
+  text-transform:uppercase; letter-spacing:.07em;
+  padding:14px 16px 6px;
+}
+
+/* ── Chat-row (WhatsApp list item) ── */
+.wa-row {
+  background:var(--wa-white);
+  display:flex; align-items:center; gap:12px;
+  padding:10px 16px;
+  text-decoration:none; color:inherit;
+  border-bottom:1px solid var(--wa-border);
+  transition: background .1s;
+  position:relative;
+}
+.wa-row:active { background:#F5F6F6; }
+.wa-row .row-avatar {
+  width:50px; height:50px; border-radius:50%;
+  display:flex; align-items:center; justify-content:center;
+  font-size:1.3rem; flex-shrink:0; overflow:hidden;
+}
+.wa-row .row-body    { flex:1; min-width:0; }
+.wa-row .row-name    { font-weight:600; font-size:.96rem; color:var(--wa-text); }
+.wa-row .row-sub     { font-size:.83rem; color:var(--wa-sub); margin-top:2px;
+                       white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.wa-row .row-meta    { display:flex; flex-direction:column; align-items:flex-end; gap:4px; flex-shrink:0; }
+.wa-row .row-time    { font-size:.73rem; color:var(--wa-sub); }
+.wa-row .row-badge   {
+  min-width:20px; height:20px; border-radius:10px;
+  background:var(--wa-green); color:#fff;
+  font-size:.68rem; font-weight:700;
+  display:flex; align-items:center; justify-content:center;
+  padding:0 5px;
+}
+.wa-row .row-badge.red   { background:var(--wa-red); }
+.wa-row .row-badge.gray  { background:var(--wa-gray); }
+.wa-row .row-badge.amber { background:var(--wa-amber); }
+
+/* ── Stat strip (horizontal scroll) ── */
+.wa-stat-strip {
+  display:flex; gap:8px; overflow-x:auto;
+  padding:10px 10px 6px; scrollbar-width:none;
+}
+.wa-stat-strip::-webkit-scrollbar { display:none; }
+.wa-stat-card {
+  flex:0 0 130px; background:var(--wa-white);
+  border-radius:12px; padding:14px;
+  box-shadow:0 1px 4px rgba(0,0,0,.07);
+  border-left:3px solid transparent;
+}
+.wa-stat-card .s-label { font-size:.7rem; color:var(--wa-gray); font-weight:600; margin-bottom:5px; }
+.wa-stat-card .s-value { font-size:1.55rem; font-weight:800; line-height:1; }
+
+/* ── Action tiles (2-column grid) ── */
+.wa-action-grid { display:grid; grid-template-columns:1fr 1fr; gap:8px; padding:8px 10px; }
+.wa-tile {
+  background:var(--wa-white); border-radius:14px;
+  padding:16px 12px 14px; text-align:center;
+  text-decoration:none; color:var(--wa-text);
+  box-shadow:0 1px 4px rgba(0,0,0,.07);
+  display:flex; flex-direction:column; align-items:center; gap:8px;
+  transition:transform .12s;
+}
+.wa-tile:active { transform:scale(.96); }
+.wa-tile .tile-icon {
+  width:54px; height:54px; border-radius:50%;
+  display:flex; align-items:center; justify-content:center;
+  font-size:1.45rem;
+}
+.wa-tile .tile-label { font-size:.82rem; font-weight:700; color:var(--wa-text); }
+.wa-tile .tile-sub   { font-size:.68rem; color:var(--wa-sub); line-height:1.3; }
+
+/* ── License banner ── */
+.wa-banner {
+  margin:8px 10px; border-radius:10px; padding:10px 14px;
+  display:flex; align-items:center; gap:10px;
+  font-size:.82rem;
+}
+.wa-banner i { font-size:1.1rem; flex-shrink:0; }
+.banner-ok      { background:#e7fbe6; color:#1a6b2e; border-left:3px solid var(--wa-green); }
+.banner-warn    { background:#fff8e1; color:#7a4e00; border-left:3px solid var(--wa-amber); }
+.banner-danger  { background:#fdecea; color:#7a1a1a; border-left:3px solid var(--wa-red); }
+.banner-muted   { background:#f5f6f6; color:#555; border-left:3px solid var(--wa-gray); }
+
+/* ── FAB ── */
+.wa-fab {
+  position:fixed; bottom:calc(var(--nav-h) + 14px); right:16px;
+  z-index:300;
+  width:58px; height:58px; border-radius:50%;
+  background:var(--wa-green); color:#fff; border:none;
+  display:flex; align-items:center; justify-content:center;
+  font-size:1.5rem; text-decoration:none;
+  box-shadow:0 6px 18px rgba(37,211,102,.45);
+  transition:transform .12s;
+}
+.wa-fab:active { transform:scale(.93); color:#fff; }
+
+/* ── Bottom Nav ── */
+.wa-nav {
+  position:fixed; bottom:0; left:0; right:0; z-index:200;
+  background:var(--wa-white);
+  height:var(--nav-h);
+  display:flex;
+  border-top:1px solid var(--wa-border);
+  box-shadow:0 -2px 8px rgba(0,0,0,.08);
+}
+.wa-nav-item {
+  flex:1; display:flex; flex-direction:column;
+  align-items:center; justify-content:center;
+  gap:3px; color:var(--wa-sub);
+  text-decoration:none; font-size:.6rem;
+  font-weight:600; letter-spacing:.02em;
+  transition:color .15s; padding:6px 0;
+}
+.wa-nav-item i          { font-size:1.3rem; }
+.wa-nav-item.active     { color:var(--wa-dark); }
+.wa-nav-item.active i   { color:var(--wa-dark); }
+
+/* ── Divider ── */
+.wa-divider { height:8px; background:var(--wa-bg); }
+
+/* ── Alert toast (flash) ── */
+.wa-toast-wrap { padding:6px 10px 0; }
+.wa-toast {
+  border-radius:8px; padding:10px 14px 10px 12px;
+  font-size:.83rem; display:flex; align-items:center; gap:8px;
+  margin-bottom:6px;
+}
+.wa-toast.success { background:#e7fbe6; color:#1a6b2e; border-left:3px solid var(--wa-green); }
+.wa-toast.danger  { background:#fdecea; color:#7a1a1a; border-left:3px solid var(--wa-red); }
+.wa-toast.warning { background:#fff8e1; color:#7a4e00; border-left:3px solid var(--wa-amber); }
+.wa-toast.info,
+.wa-toast.secondary { background:#e8f4fd; color:#0c3c6b; border-left:3px solid var(--wa-blue); }
+.wa-toast .t-close { margin-left:auto; color:inherit; opacity:.6; background:none; border:none; font-size:1rem; cursor:pointer; }
+</style>
+</head>
+<body>
+
+<!-- Top Header -->
+<div class="wa-header">
+  <div style="flex:1">
+    <div class="app-title">Fee Sender</div>
+    <div style="color:rgba(255,255,255,.7);font-size:.7rem">School Fee Management</div>
+  </div>
+  <div class="hdr-icons">
+    {% set lc = license %}
+    {% if lc.status == 'active' %}
+      {% if lc.days_left is not none and lc.days_left <= 7 %}
+        <i class="bi bi-exclamation-circle-fill hdr-icon" style="color:#FFC107" title="License expiring"></i>
+      {% else %}
+        <i class="bi bi-patch-check-fill hdr-icon" style="color:#25D366" title="License active"></i>
+      {% endif %}
+    {% elif lc.status == 'expired' %}
+      <i class="bi bi-x-octagon-fill hdr-icon" style="color:#FF3B30" title="License expired"></i>
+    {% else %}
+      <i class="bi bi-question-circle hdr-icon" style="color:rgba(255,255,255,.5)" title="No license"></i>
+    {% endif %}
+    <a href="{{ url_for('index') }}" class="hdr-icon" title="Desktop view">
+      <i class="bi bi-display" style="color:rgba(255,255,255,.8)"></i>
+    </a>
+  </div>
+</div>
+
+<!-- Tab bar -->
+<div class="wa-tabs">
+  <a href="{{ url_for('app_dashboard') }}"  class="wa-tab {% if request.endpoint=='app_dashboard' %}active{% endif %}">
+    <i class="bi bi-house-fill"></i>Home
+  </a>
+  <a href="{{ url_for('students') }}"       class="wa-tab {% if 'student' in (request.endpoint or '') %}active{% endif %}">
+    <i class="bi bi-people-fill"></i>Students
+  </a>
+  <a href="{{ url_for('send') }}"           class="wa-tab {% if 'send' in (request.endpoint or '') %}active{% endif %}">
+    <i class="bi bi-send-fill"></i>Send
+  </a>
+  <a href="{{ url_for('history') }}"        class="wa-tab {% if request.endpoint=='history' %}active{% endif %}">
+    <i class="bi bi-clock-history"></i>History
+  </a>
+  <a href="{{ url_for('payments') }}"       class="wa-tab {% if request.endpoint=='payments' %}active{% endif %}">
+    <i class="bi bi-cash-stack"></i>Fees
+  </a>
+</div>
+
+<!-- Body -->
+<div class="wa-body">
+
+  <!-- Flash messages -->
+  {% with messages = get_flashed_messages(with_categories=true) %}
+  {% if messages %}<div class="wa-toast-wrap">{% endif %}
+  {% for cat, msg in messages %}
+  <div class="wa-toast {{ cat }}">
+    <span>{{ msg }}</span>
+    <button class="t-close" onclick="this.parentElement.remove()">&#x2715;</button>
+  </div>
+  {% endfor %}
+  {% if messages %}</div>{% endif %}
+  {% endwith %}
+
+  {% block content %}{% endblock %}
+</div>
+
+<!-- FAB -->
+<a href="{{ url_for('send') }}" class="wa-fab">
+  <i class="bi bi-send-fill"></i>
+</a>
+
+<!-- Bottom Nav -->
+<nav class="wa-nav">
+  <a href="{{ url_for('app_dashboard') }}"  class="wa-nav-item {% if request.endpoint=='app_dashboard' %}active{% endif %}">
+    <i class="bi bi-house-fill"></i>Home
+  </a>
+  <a href="{{ url_for('schools') }}"        class="wa-nav-item {% if 'school' in (request.endpoint or '') %}active{% endif %}">
+    <i class="bi bi-building-fill"></i>Schools
+  </a>
+  <a href="{{ url_for('scheduler') }}"      class="wa-nav-item {% if 'scheduler' in (request.endpoint or '') %}active{% endif %}">
+    <i class="bi bi-calendar-check-fill"></i>Schedule
+  </a>
+  <a href="{{ url_for('payments') }}"       class="wa-nav-item {% if request.endpoint=='payments' %}active{% endif %}">
+    <i class="bi bi-cash-stack"></i>Payments
+  </a>
+  <a href="{{ url_for('license_page') }}"   class="wa-nav-item {% if request.endpoint=='license_page' %}active{% endif %}">
+    <i class="bi bi-person-circle"></i>Account
+  </a>
+</nav>
+
+<!-- Install App Banner -->
+<div id="install-banner" style="display:none;position:fixed;bottom:calc(var(--nav-h) + 10px);
+  left:12px;right:12px;z-index:400;background:#fff;border-radius:14px;
+  box-shadow:0 4px 20px rgba(0,0,0,.18);padding:14px 16px;
+  display:none;align-items:center;gap:12px;">
+  <img src="/static/icon-192.png" style="width:44px;height:44px;border-radius:10px;flex-shrink:0">
+  <div style="flex:1;min-width:0">
+    <div style="font-weight:700;font-size:.9rem;color:#111">Install Fee Sender</div>
+    <div style="font-size:.75rem;color:#667781">Add to home screen — works like a real app</div>
+  </div>
+  <button id="install-btn" style="background:#075E54;color:#fff;border:none;border-radius:8px;
+    padding:8px 14px;font-size:.8rem;font-weight:700;cursor:pointer;flex-shrink:0">Install</button>
+  <button onclick="document.getElementById('install-banner').style.display='none'"
+    style="background:none;border:none;color:#667781;font-size:1.2rem;cursor:pointer;padding:4px">&#x2715;</button>
+</div>
+
+<script>
+// Touch feedback
+document.querySelectorAll('.wa-row,.wa-tile,.wa-nav-item').forEach(el => {
+  el.addEventListener('touchstart', () => el.style.opacity='.82', {passive:true});
+  el.addEventListener('touchend',   () => el.style.opacity='1',   {passive:true});
+  el.addEventListener('touchcancel',() => el.style.opacity='1',   {passive:true});
+});
+
+// PWA install prompt
+let deferredPrompt;
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault();
+  deferredPrompt = e;
+  const banner = document.getElementById('install-banner');
+  banner.style.display = 'flex';
+});
+
+document.getElementById('install-btn').addEventListener('click', async () => {
+  if (!deferredPrompt) return;
+  deferredPrompt.prompt();
+  const { outcome } = await deferredPrompt.userChoice;
+  deferredPrompt = null;
+  document.getElementById('install-banner').style.display = 'none';
+});
+
+window.addEventListener('appinstalled', () => {
+  document.getElementById('install-banner').style.display = 'none';
+});
+
+// Register service worker
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('/static/sw.js').catch(() => {});
+}
+
+// Hide browser UI on scroll (fullscreen feel)
+let lastY = 0;
+window.addEventListener('scroll', () => {
+  const y = window.scrollY;
+  lastY = y;
+}, {passive:true});
+</script>
+</body>
+</html>

@@ -1,0 +1,152 @@
+{% extends 'base.html' %}
+{% block title %}Students{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <h4 class="page-title mb-0"><i class="bi bi-people-fill me-2"></i>Students</h4>
+  <div class="d-flex gap-2">
+    <a href="{{ url_for('students_export') }}" class="btn btn-outline-success"><i class="bi bi-file-earmark-excel me-1"></i>Export Excel</a>
+    <a href="{{ url_for('student_add') }}" class="btn btn-primary"><i class="bi bi-person-plus-fill me-1"></i>Add Student</a>
+  </div>
+</div>
+
+<!-- Upload Excel -->
+<div class="card mb-4">
+  <div class="card-header bg-white"><i class="bi bi-upload me-2"></i>Upload Excel / CSV File</div>
+  <div class="card-body">
+    <form method="POST" action="{{ url_for('students_upload') }}" enctype="multipart/form-data" class="d-flex gap-3 align-items-end">
+      <div class="flex-grow-1">
+        <label class="form-label">Select Excel or CSV file</label>
+        <input name="excel_file" type="file" class="form-control" accept=".xlsx,.xls,.csv" required>
+      </div>
+      <button type="submit" class="btn btn-primary"><i class="bi bi-upload me-1"></i>Upload</button>
+    </form>
+    <div class="form-text mt-2">Required columns: <strong>Student Name, Class, Roll Number, Parent Phone, Total Amount, Due Date</strong></div>
+  </div>
+</div>
+
+<!-- Students table -->
+<form method="POST" action="{{ url_for('students_delete_selected') }}" id="bulkForm">
+<div class="card">
+  <div class="card-header bg-white d-flex justify-content-between align-items-center gap-2 flex-wrap">
+    <div class="d-flex align-items-center gap-3">
+      <span>All Students ({{ students|length }})</span>
+      <!-- Bulk delete bar (shown when checkboxes selected) -->
+      <div id="bulkBar" class="d-none d-flex align-items-center gap-2">
+        <span id="selCount" class="text-muted small"></span>
+        <button type="submit" class="btn btn-danger btn-sm"
+                onclick="return confirm('Delete selected students?')">
+          <i class="bi bi-trash me-1"></i>Delete Selected
+        </button>
+      </div>
+    </div>
+    <div class="d-flex gap-2 align-items-center">
+      <input type="text" id="search" class="form-control form-control-sm" style="width:180px" placeholder="Search…">
+      {% if students %}
+      <button type="button" class="btn btn-outline-danger btn-sm"
+              onclick="if(confirm('Delete ALL {{ students|length }} students and their history?')) document.getElementById('deleteAllForm').submit()">
+        <i class="bi bi-trash3 me-1"></i>Clear All
+      </button>
+      {% endif %}
+    </div>
+  </div>
+  <div class="card-body p-0">
+    <table class="table table-hover mb-0" id="studentTable">
+      <thead>
+        <tr>
+          <th style="width:40px">
+            <input type="checkbox" class="form-check-input" id="selectAll">
+          </th>
+          <th>Name</th><th>Class</th><th>Roll No</th><th>Phone</th>
+          <th>Balance (Rs.)</th><th>Status</th><th>Due Date</th><th></th>
+        </tr>
+      </thead>
+      <tbody>
+      {% for s in students %}
+      <tr>
+        <td><input type="checkbox" name="selected_ids" value="{{ s[0] }}" class="form-check-input row-check"></td>
+        <td><strong>{{ s[1] }}</strong></td>
+        <td>{{ s[2] }}</td>
+        <td>{{ s[3] }}</td>
+        <td>{{ s[4] }}</td>
+        <td>{{ '{:,.0f}'.format(s[5]) }}</td>
+        <td>
+          {% if s[6] == 'paid' %}<span class="badge bg-success">Paid</span>
+          {% elif s[6] == 'partial' %}<span class="badge bg-warning text-dark">Partial</span>
+          {% elif s[6] == 'overdue' %}<span class="badge bg-danger">Overdue</span>
+          {% elif s[6] == 'issued' %}<span class="badge bg-primary">Issued</span>
+          {% else %}<span class="badge bg-secondary">—</span>{% endif %}
+        </td>
+        <td>{{ s[7][:10] if s[7] != '—' else '—' }}</td>
+        <td class="d-flex gap-1">
+          <a href="{{ url_for('student_edit', sid=s[0]) }}" class="btn btn-sm btn-outline-primary" title="Edit">
+            <i class="bi bi-pencil"></i>
+          </a>
+          {% if s[5] > 0 %}
+          <button type="button" class="btn btn-sm btn-success" title="Mark as Paid"
+                  onclick="openMarkPaid({{ s[0] }}, '{{ s[1]|e }}', {{ s[5] }})">
+            <i class="bi bi-check-circle-fill"></i>
+          </button>
+          <a href="{{ url_for('student_send_challan', sid=s[0]) }}"
+             class="btn btn-sm btn-outline-primary" title="Send Challan via WhatsApp">
+            <i class="bi bi-send-fill"></i>
+          </a>
+          <a href="{{ url_for('student_print_challan', sid=s[0]) }}"
+             target="_blank" class="btn btn-sm btn-outline-secondary" title="Print Challan"
+             onclick="setTimeout(()=>{ var w=window.open(this.href,'_blank'); w.onload=()=>w.print(); },100); return false;">
+            <i class="bi bi-printer-fill"></i>
+          </a>
+          {% elif s[6] == '—' %}
+          <a href="{{ url_for('student_add_fee', sid=s[0]) }}"
+             class="btn btn-sm btn-outline-warning" title="Add Fee Record">
+            <i class="bi bi-plus-circle"></i>
+          </a>
+          {% endif %}
+          <form method="POST" action="{{ url_for('student_delete', sid=s[0]) }}"
+                onsubmit="return confirm('Delete {{ s[1] }}?')">
+            <button class="btn btn-sm btn-outline-danger" title="Delete"><i class="bi bi-trash"></i></button>
+          </form>
+        </td>
+      </tr>
+      {% else %}
+      <tr><td colspan="9" class="text-center text-muted py-4">No students yet. Upload an Excel file or add manually.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+</form>
+
+<!-- Hidden clear-all form -->
+<form method="POST" action="{{ url_for('students_delete_all') }}" id="deleteAllForm"></form>
+
+{% endblock %}
+{% block scripts %}
+<script>
+// Search
+document.getElementById('search').addEventListener('input', function(){
+  const q = this.value.toLowerCase();
+  document.querySelectorAll('#studentTable tbody tr').forEach(r => {
+    r.style.display = r.textContent.toLowerCase().includes(q) ? '' : 'none';
+  });
+});
+
+// Select all checkbox
+document.getElementById('selectAll')?.addEventListener('change', function(){
+  document.querySelectorAll('.row-check').forEach(cb => cb.checked = this.checked);
+  updateBulkBar();
+});
+
+// Per-row checkbox
+document.querySelectorAll('.row-check').forEach(cb => {
+  cb.addEventListener('change', updateBulkBar);
+});
+
+function updateBulkBar() {
+  const checked = document.querySelectorAll('.row-check:checked').length;
+  const bar = document.getElementById('bulkBar');
+  document.getElementById('selCount').textContent = `${checked} selected`;
+  bar.classList.toggle('d-none', checked === 0);
+  bar.classList.toggle('d-flex', checked > 0);
+}
+</script>
+{% endblock %}

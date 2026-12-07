@@ -1,0 +1,130 @@
+{% extends "base.html" %}
+{% block content %}
+
+<h3 class="page-title"><i class="bi bi-whatsapp text-success me-2"></i>WhatsApp Connection</h3>
+
+<div class="row g-4">
+  <div class="col-lg-9">
+    <div class="card">
+      <div class="card-header bg-white fw-semibold d-flex justify-content-between align-items-center">
+        <span><i class="bi bi-whatsapp me-2 text-success"></i>Reconnect WhatsApp</span>
+        <span id="waStatusBadge" class="badge bg-secondary">Checking...</span>
+      </div>
+      <div class="card-body">
+
+        <div class="alert alert-info small mb-3">
+          <i class="bi bi-info-circle me-1"></i>
+          <strong>When do I use this?</strong> If challans stop sending or you get a
+          "WhatsApp login failed" message, your WhatsApp session has expired.
+          Click <em>Reconnect WhatsApp</em> below — a QR code will appear here and a
+          Chrome window will open on this computer. On your phone open
+          <strong>WhatsApp → Settings → Linked Devices → Link a Device</strong> and scan the QR code.
+        </div>
+
+        <!-- Action buttons -->
+        <div class="d-flex gap-2 mb-4">
+          <button class="btn btn-success" id="btnReconnect" onclick="startReconnect()">
+            <i class="bi bi-whatsapp me-1"></i>Reconnect WhatsApp
+          </button>
+          <a href="{{ url_for('whatsapp_page') }}" class="btn btn-outline-secondary">
+            <i class="bi bi-arrow-clockwise me-1"></i>Refresh
+          </a>
+        </div>
+
+        <!-- Status message -->
+        <div id="waMessage" class="text-muted small mb-3">{{ wa_status.message or 'Click "Reconnect WhatsApp" to begin.' }}</div>
+
+        <!-- Live QR Screenshot -->
+        <div id="qrContainer" style="display:none;">
+          <div class="fw-semibold mb-2">
+            <i class="bi bi-qr-code me-1"></i>Scan this QR code with your phone
+            <span class="badge bg-warning text-dark ms-2">Refreshing every 3s</span>
+          </div>
+          <div class="border rounded overflow-hidden" style="max-width:600px;">
+            <img id="qrImage" src="" style="width:100%;display:block;" alt="WhatsApp QR Code">
+          </div>
+          <div class="text-muted small mt-2">
+            <i class="bi bi-phone me-1"></i>
+            On your phone: WhatsApp → Settings → Linked Devices → Link a Device → scan the QR above
+          </div>
+        </div>
+
+        <!-- Success state -->
+        <div id="successBox" class="alert alert-success d-none">
+          <i class="bi bi-check-circle-fill me-2"></i>
+          <strong>WhatsApp Connected!</strong> You can now send challans normally.
+        </div>
+
+      </div>
+    </div>
+  </div>
+</div>
+
+{% endblock %}
+{% block scripts %}
+<script>
+let pollInterval = null;
+
+function startReconnect() {
+  document.getElementById('btnReconnect').disabled = true;
+  document.getElementById('waMessage').textContent = 'Opening Chrome and loading WhatsApp...';
+  document.getElementById('waStatusBadge').className = 'badge bg-warning text-dark';
+  document.getElementById('waStatusBadge').textContent = 'Connecting...';
+  document.getElementById('successBox').classList.add('d-none');
+
+  fetch("{{ url_for('admin_whatsapp_reconnect') }}", { method: 'POST' })
+    .then(r => r.json())
+    .then(() => { startPolling(); });
+}
+
+function startPolling() {
+  if (pollInterval) clearInterval(pollInterval);
+  pollInterval = setInterval(pollStatus, 3000);
+  pollStatus();
+}
+
+function pollStatus() {
+  fetch("{{ url_for('api_whatsapp_status') }}")
+    .then(r => r.json())
+    .then(data => {
+      const badge   = document.getElementById('waStatusBadge');
+      const msg     = document.getElementById('waMessage');
+      const qrBox   = document.getElementById('qrContainer');
+      const success = document.getElementById('successBox');
+      const btn     = document.getElementById('btnReconnect');
+
+      msg.textContent = data.message || '';
+
+      if (data.status === 'connected') {
+        clearInterval(pollInterval);
+        badge.className   = 'badge bg-success';
+        badge.textContent = 'Connected ✓';
+        qrBox.style.display = 'none';
+        success.classList.remove('d-none');
+        btn.disabled = false;
+
+      } else if (data.status === 'qr_waiting' || data.status === 'starting') {
+        badge.className   = 'badge bg-warning text-dark';
+        badge.textContent = 'Waiting for QR scan...';
+        if (data.screenshot) {
+          qrBox.style.display = 'block';
+          document.getElementById('qrImage').src = 'data:image/png;base64,' + data.screenshot;
+        }
+
+      } else if (data.status === 'error' || data.status === 'timeout') {
+        clearInterval(pollInterval);
+        badge.className   = 'badge bg-danger';
+        badge.textContent = 'Failed';
+        btn.disabled = false;
+
+      } else if (data.status === 'idle') {
+        badge.className   = 'badge bg-secondary';
+        badge.textContent = 'Not Connected';
+      }
+    });
+}
+
+// Check status on page load
+pollStatus();
+</script>
+{% endblock %}

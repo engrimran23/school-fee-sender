@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Fee Receipt — {{ rec.student_name }}</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+<style>
+  body { background: #f0f4f8; font-family: 'Segoe UI', sans-serif; }
+
+  /* ── Screen styles ── */
+  .screen-bar {
+    background: #1E3A5F; color: #fff; padding: 14px 24px;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .screen-bar a { color: #94afc7; text-decoration: none; font-size: .9rem; }
+  .screen-bar a:hover { color: #fff; }
+  .receipt-wrap { max-width: 680px; margin: 30px auto; padding: 0 16px 60px; }
+
+  /* ── Receipt card ── */
+  .receipt-card {
+    background: #fff;
+    border-radius: 12px;
+    box-shadow: 0 4px 24px rgba(0,0,0,.10);
+    overflow: hidden;
+  }
+  .receipt-header {
+    background: linear-gradient(135deg, #1E3A5F 0%, #2563EB 100%);
+    color: #fff; padding: 28px 32px 20px;
+    display: flex; align-items: center; gap: 18px;
+  }
+  .school-logo-wrap {
+    width: 64px; height: 64px; border-radius: 10px;
+    background: #fff; display: flex; align-items: center;
+    justify-content: center; overflow: hidden; flex-shrink: 0;
+  }
+  .school-logo-wrap img { max-width: 58px; max-height: 58px; object-fit: contain; }
+  .receipt-title { font-size: .72rem; letter-spacing: .15em; text-transform: uppercase; opacity: .75; }
+  .school-name-big { font-size: 1.25rem; font-weight: 700; margin: 2px 0; }
+  .school-sub { font-size: .8rem; opacity: .75; }
+
+  /* Paid stamp */
+  .paid-stamp {
+    margin-left: auto; flex-shrink: 0;
+    width: 80px; height: 80px; border-radius: 50%;
+    border: 4px solid #4ade80;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    background: rgba(74,222,128,.15);
+  }
+  .paid-stamp i { font-size: 1.6rem; color: #4ade80; }
+  .paid-stamp span { font-size: .65rem; font-weight: 700; letter-spacing: .1em; color: #4ade80; margin-top: -4px; }
+
+  /* Body */
+  .receipt-body { padding: 28px 32px; }
+  .receipt-number {
+    display: inline-block; background: #f0f4f8;
+    border-radius: 6px; padding: 4px 14px;
+    font-size: .78rem; color: #64748b; margin-bottom: 20px;
+    font-family: monospace; letter-spacing: .05em;
+  }
+
+  /* Student info band */
+  .student-band {
+    background: #f8faff; border: 1px solid #e2e8f0;
+    border-radius: 10px; padding: 16px 20px; margin-bottom: 20px;
+  }
+  .student-band .label { font-size: .75rem; color: #94a3b8; text-transform: uppercase; letter-spacing: .06em; }
+  .student-band .value { font-size: 1rem; font-weight: 600; color: #1e293b; }
+
+  /* Fee row table */
+  .fee-table { width: 100%; border-collapse: separate; border-spacing: 0; margin-bottom: 20px; }
+  .fee-table td { padding: 10px 0; border-bottom: 1px solid #f1f5f9; }
+  .fee-table td:first-child { color: #64748b; font-size: .875rem; }
+  .fee-table td:last-child { text-align: right; font-weight: 500; }
+  .fee-table tr:last-child td { border-bottom: none; }
+
+  /* Total row */
+  .total-row {
+    background: linear-gradient(135deg, #1E3A5F, #2563EB);
+    border-radius: 10px; padding: 16px 20px;
+    display: flex; justify-content: space-between; align-items: center;
+    color: #fff; margin-bottom: 20px;
+  }
+  .total-row .total-label { font-size: .85rem; opacity: .8; }
+  .total-row .total-amount { font-size: 1.6rem; font-weight: 800; letter-spacing: -.01em; }
+
+  /* Ref code */
+  .ref-band {
+    border: 1.5px dashed #cbd5e1; border-radius: 8px;
+    padding: 10px 16px; display: flex; align-items: center;
+    gap: 10px; margin-bottom: 20px;
+  }
+  .ref-band code { font-size: 1rem; font-weight: 700; color: #2563EB; letter-spacing: .05em; }
+
+  /* Footer */
+  .receipt-footer {
+    border-top: 1px solid #f1f5f9; padding: 16px 32px;
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: .78rem; color: #94a3b8; background: #fafafa;
+  }
+  .signature-line {
+    width: 160px; border-top: 1.5px solid #94a3b8; padding-top: 4px;
+    text-align: center; font-size: .72rem; color: #94a3b8;
+  }
+
+  /* ── Print styles ── */
+  @media print {
+    * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+    body { background: #fff !important; margin: 0; }
+    .screen-bar, .btn-print-bar { display: none !important; }
+    .receipt-wrap { margin: 0 !important; padding: 0 !important; max-width: 100% !important; }
+    .receipt-card { box-shadow: none !important; border-radius: 0 !important; }
+  }
+</style>
+</head>
+<body>
+
+<!-- Screen toolbar (hidden when printing) -->
+<div class="screen-bar">
+  <a href="{{ url_for('fee_collection') }}">
+    <i class="bi bi-arrow-left me-2"></i>Back to Fee Collection
+  </a>
+  <div class="d-flex gap-2">
+    <button onclick="window.print()" class="btn btn-sm" style="background:#2563EB;color:#fff;border:none;">
+      <i class="bi bi-printer-fill me-1"></i>Print Receipt
+    </button>
+  </div>
+</div>
+
+<div class="receipt-wrap">
+
+  <!-- Print button visible above card on screen -->
+  <div class="d-flex justify-content-end mb-3 btn-print-bar">
+    <button onclick="window.print()"
+            class="btn btn-primary">
+      <i class="bi bi-printer-fill me-2"></i>Print / Save as PDF
+    </button>
+  </div>
+
+  <div class="receipt-card">
+
+    <!-- Header -->
+    <div class="receipt-header">
+      <div class="school-logo-wrap">
+        {% set school_id = school.school_id if school else 'default' %}
+        <img src="{{ url_for('school_logo', sid=school_id) }}"
+             onerror="this.style.display='none';this.nextElementSibling.style.display='flex'"
+             style="max-width:58px;max-height:58px;object-fit:contain;">
+        <span style="display:none;font-size:1.5rem">🏫</span>
+      </div>
+      <div class="flex-grow-1">
+        <div class="receipt-title">Fee Receipt</div>
+        <div class="school-name-big">{{ school.name if school else 'School' }}</div>
+        <div class="school-sub">
+          {% if school and school.address %}{{ school.address }}{% endif %}
+          {% if school and school.phone %} &nbsp;·&nbsp; {{ school.phone }}{% endif %}
+        </div>
+      </div>
+      <div class="paid-stamp">
+        <i class="bi bi-check-lg"></i>
+        <span>PAID</span>
+      </div>
+    </div>
+
+    <!-- Body -->
+    <div class="receipt-body">
+
+      <!-- Receipt number & date -->
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <span class="receipt-number">
+          Receipt #{{ '%05d' % rec.pay_id }}
+        </span>
+        <span class="text-muted small">
+          <i class="bi bi-calendar3 me-1"></i>
+          {{ rec.pay_date[:10] if rec.pay_date else '' }}
+        </span>
+      </div>
+
+      <!-- Student info -->
+      <div class="student-band">
+        <div class="row g-3">
+          <div class="col-6">
+            <div class="label">Student Name</div>
+            <div class="value">{{ rec.student_name }}</div>
+          </div>
+          <div class="col-3">
+            <div class="label">Class</div>
+            <div class="value">{{ rec.class_name }}</div>
+          </div>
+          <div class="col-3">
+            <div class="label">Roll No.</div>
+            <div class="value">{{ rec.roll_number }}</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Fee details table -->
+      <table class="fee-table">
+        <tr>
+          <td>Fee Month</td>
+          <td><strong>{{ rec.month_name }} {{ rec.year }}</strong></td>
+        </tr>
+        <tr>
+          <td>Payment Method</td>
+          <td>{{ rec.method or 'Cash' }}</td>
+        </tr>
+        {% if rec.receipt_no %}
+        <tr>
+          <td>Receipt Number</td>
+          <td><code>{{ rec.receipt_no }}</code></td>
+        </tr>
+        {% endif %}
+        <tr>
+          <td>Payment Date</td>
+          <td>{{ rec.pay_date[:10] if rec.pay_date else '—' }}</td>
+        </tr>
+        <tr>
+          <td>Total Fee</td>
+          <td>Rs. {{ '{:,.0f}'.format(rec.total_amount or rec.amount) }}</td>
+        </tr>
+      </table>
+
+      <!-- Total paid -->
+      <div class="total-row">
+        <div>
+          <div class="total-label">Amount Paid</div>
+          <div style="font-size:.75rem;opacity:.7;">Fee status: CLEARED</div>
+        </div>
+        <div class="total-amount">Rs. {{ '{:,.0f}'.format(rec.amount) }}</div>
+      </div>
+
+      <!-- Reference code -->
+      {% if rec.challan_ref %}
+      <div class="ref-band">
+        <i class="bi bi-hash text-primary fs-5"></i>
+        <div>
+          <div class="text-muted small">Payment Reference</div>
+          <code>{{ rec.challan_ref }}</code>
+        </div>
+      </div>
+      {% endif %}
+
+      <!-- Bank details if applicable -->
+      {% if school and school.bank_name %}
+      <div class="text-muted small" style="font-size:.75rem;border-top:1px solid #f1f5f9;padding-top:12px;">
+        <strong>Bank:</strong> {{ school.bank_name }} &nbsp;·&nbsp;
+        <strong>Account:</strong> {{ school.account_number }} &nbsp;·&nbsp;
+        <strong>Title:</strong> {{ school.account_title }}
+      </div>
+      {% endif %}
+
+    </div>
+
+    <!-- Footer -->
+    <div class="receipt-footer">
+      <div>
+        <div>{{ school.name if school else '' }}</div>
+        <div>{{ school.email if school else '' }}</div>
+      </div>
+      <div class="signature-line">
+        Authorized Signature
+      </div>
+    </div>
+
+  </div><!-- /receipt-card -->
+
+</div><!-- /receipt-wrap -->
+
+<script>
+// Auto-open print dialog on page load
+window.addEventListener('load', function() {
+  setTimeout(() => window.print(), 500);
+});
+</script>
+</body>
+</html>

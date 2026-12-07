@@ -1,0 +1,43 @@
+# Data Processing
+pandas>=2.0.0
+openpyxl>=3.0.0
+xlrd>=2.0.0
+
+# WhatsApp Web (Alternative to Business API)
+selenium>=4.0.0
+webdriver-manager>=4.0.0
+
+# Online license/trial check (verifies the server's signed answers)
+cryptography>=42.0.0
+
+# Configuration
+python-dotenv>=1.0.0
+pyyaml>=6.0.0
+
+# Scheduling (optional)
+schedule>=1.2.0
+
+# Validation
+phonenumbers>=8.13.0
+pydantic>=2.0.0
+
+# Logging
+colorlog>=6.8.0
+
+# Testing
+pytest>=8.0.0
+pytest-cov>=4.0.0
+
+# Database
+sqlalchemy>=2.0.0
+
+# Image Generation (optional)
+Pillow>=10.0.0
+
+# PDF Generation
+reportlab>=4.0.0
+PyMuPDF>=1.27.0
+
+# Desktop launcher (system tray icon)
+pystray>=0.19.0
+flask>=3.0.0

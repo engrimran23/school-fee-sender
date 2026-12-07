@@ -1,0 +1,88 @@
+{% extends 'base.html' %}
+{% block title %}{{ 'Edit' if student else 'Add' }} Student{% endblock %}
+{% block content %}
+<div class="d-flex align-items-center mb-4">
+  <a href="{{ url_for('students') }}" class="btn btn-outline-secondary btn-sm me-3"><i class="bi bi-arrow-left"></i></a>
+  <h4 class="page-title mb-0">{{ 'Edit' if student else 'Add' }} Student</h4>
+</div>
+<div class="card">
+  <div class="card-body">
+    <form method="POST">
+      <div class="row g-3">
+        <div class="col-md-6">
+          <label class="form-label">Full Name <span class="text-danger">*</span></label>
+          <input name="name" class="form-control" value="{{ student.name if student else '' }}" required>
+        </div>
+        <div class="col-md-3">
+          <label class="form-label">Class <span class="text-danger">*</span></label>
+          <input name="class_name" class="form-control" value="{{ student.class_name if student else '' }}" placeholder="e.g. 5-A" required>
+        </div>
+        <div class="col-md-3">
+          <label class="form-label">Roll Number <span class="text-danger">*</span></label>
+          <input name="roll_number" class="form-control" value="{{ student.roll_number if student else '' }}" required>
+        </div>
+        <div class="col-md-6">
+          <label class="form-label">Parent Phone <span class="text-danger">*</span></label>
+          <input name="parent_phone" class="form-control" value="{{ student.parent_phone if student else '' }}" placeholder="+923001234567" required>
+        </div>
+        {% if not student %}
+        <div class="col-12"><hr><h5 class="text-primary">Fee Details (optional)</h5></div>
+        <div class="col-md-4">
+          <label class="form-label">Tuition Fee (Rs.)</label>
+          <input name="tuition_fee" id="tuition_fee" type="number" min="0" class="form-control fee-part" placeholder="0">
+        </div>
+        <div class="col-md-4">
+          <label class="form-label">Transport Fee (Rs.)</label>
+          <input name="transport_fee" id="transport_fee" type="number" min="0" class="form-control fee-part" placeholder="0">
+        </div>
+        <div class="col-md-4">
+          <label class="form-label">Other Fees (Rs.)</label>
+          <input name="other_fees" id="other_fees" type="number" min="0" class="form-control fee-part" placeholder="0">
+        </div>
+        <div class="col-md-4">
+          <label class="form-label">Previous Outstanding Balance (Rs.)</label>
+          <input name="outstanding_balance" id="outstanding_balance" type="number" min="0" class="form-control"
+                 placeholder="0 (arrears from last month)">
+          <div class="form-text">Unpaid amount from previous month. Will be added to total.</div>
+        </div>
+        <div class="col-md-4">
+          <label class="form-label fw-bold">Total Payable (Rs.) <span class="text-danger">*</span></label>
+          <input name="total_amount" id="total_amount" type="number" min="0" class="form-control fw-bold"
+                 placeholder="Auto-calculated" style="background:#F0FDF4;border-color:#10B981;" readonly>
+          <div class="form-text">Current fees + previous outstanding balance.</div>
+        </div>
+        <div class="col-md-4">
+          <label class="form-label">Due Date <span class="text-danger">*</span></label>
+          <input name="due_date" type="date" class="form-control" required>
+        </div>
+        {% endif %}
+      </div>
+      <div class="mt-4 d-flex gap-2">
+        <button type="submit" class="btn btn-primary px-5"><i class="bi bi-save me-2"></i>Save</button>
+        <a href="{{ url_for('students') }}" class="btn btn-outline-secondary">Cancel</a>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+function calcTotal() {
+  const t   = parseFloat(document.getElementById('tuition_fee')?.value)   || 0;
+  const v   = parseFloat(document.getElementById('transport_fee')?.value) || 0;
+  const o   = parseFloat(document.getElementById('other_fees')?.value)    || 0;
+  const bal = parseFloat(document.getElementById('outstanding_balance')?.value) || 0;
+  const monthlyFees = t + v + o;
+  const totalPayable = monthlyFees + bal;
+
+  const totalField = document.getElementById('total_amount');
+  if (totalField && (monthlyFees > 0 || bal > 0)) {
+    totalField.value = totalPayable;
+  }
+}
+
+// Recalculate when outstanding balance changes
+document.getElementById('outstanding_balance')?.addEventListener('input', calcTotal);
+document.querySelectorAll('.fee-part').forEach(el => el.addEventListener('input', calcTotal));
+</script>
+{% endblock %}

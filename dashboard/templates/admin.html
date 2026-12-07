@@ -1,0 +1,359 @@
+{% extends 'base.html' %}
+{% block title %}Owner Admin Panel{% endblock %}
+{% block content %}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <div>
+    <h4 class="page-title mb-0"><i class="bi bi-shield-lock-fill me-2"></i>Owner Admin Panel</h4>
+    <p class="text-muted mb-0">Engr. Muhammad Imran — Remote Management Centre</p>
+  </div>
+  <form method="POST" action="{{ url_for('admin_logout') }}">
+    <button class="btn btn-outline-secondary btn-sm">
+      <i class="bi bi-box-arrow-right me-1"></i>Logout
+    </button>
+  </form>
+</div>
+
+<div class="row g-4">
+
+  <!-- System Health -->
+  <div class="col-lg-4">
+    <div class="card h-100">
+      <div class="card-header bg-white fw-semibold">
+        <i class="bi bi-activity me-2 text-success"></i>System Health
+      </div>
+      <div class="card-body">
+        {% for key, ok in health.items() %}
+        <div class="d-flex justify-content-between align-items-center py-2 border-bottom">
+          <span class="text-capitalize">{{ key }}</span>
+          {% if ok %}
+            <span class="badge bg-success"><i class="bi bi-check-circle me-1"></i>OK</span>
+          {% else %}
+            <span class="badge bg-danger"><i class="bi bi-x-circle me-1"></i>Issue</span>
+          {% endif %}
+        </div>
+        {% endfor %}
+
+        <div class="mt-3">
+          <div class="d-flex justify-content-between py-1">
+            <span class="text-muted small">Total Students</span>
+            <strong>{{ stats.total_students }}</strong>
+          </div>
+          <div class="d-flex justify-content-between py-1">
+            <span class="text-muted small">Challans Sent</span>
+            <strong class="text-success">{{ stats.sent_this_month }}</strong>
+          </div>
+          <div class="d-flex justify-content-between py-1">
+            <span class="text-muted small">Failed Sends</span>
+            <strong class="text-danger">{{ stats.failed_total }}</strong>
+          </div>
+        </div>
+
+        <div class="mt-3 p-2 rounded" style="background:#F0FDF4;border:1px solid #BBF7D0;">
+          <div class="small fw-semibold text-success">License</div>
+          <div class="small">{{ lc.school_name }} — {{ lc.plan_type|capitalize }}</div>
+          <div class="small text-muted">Expires: {{ lc.expiry_date }} ({{ lc.days_left }} days left)</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- WhatsApp Reconnect -->
+  <div class="col-lg-8">
+    <div class="card">
+      <div class="card-header bg-white fw-semibold d-flex justify-content-between align-items-center">
+        <span><i class="bi bi-whatsapp me-2 text-success"></i>WhatsApp Remote Reconnect</span>
+        <span id="waStatusBadge" class="badge bg-secondary">Checking...</span>
+      </div>
+      <div class="card-body">
+
+        <div class="alert alert-info small mb-3">
+          <i class="bi bi-info-circle me-1"></i>
+          <strong>How to use:</strong> When school's WhatsApp session expires —
+          click <em>Start Reconnect</em>, a Chrome window opens on the school's PC showing QR code.
+          Call the school and tell them to scan it with their phone.
+          You can watch the live QR below from your home.
+        </div>
+
+        <!-- Action buttons -->
+        <div class="d-flex gap-2 mb-4">
+          <button class="btn btn-success" id="btnReconnect" onclick="startReconnect()">
+            <i class="bi bi-whatsapp me-1"></i>Start Reconnect (Show QR)
+          </button>
+          <form method="POST" action="{{ url_for('admin_whatsapp_disconnect') }}" class="d-inline">
+            <button class="btn btn-outline-danger" type="submit">
+              <i class="bi bi-x-circle me-1"></i>Disconnect
+            </button>
+          </form>
+          <a href="{{ url_for('admin_page') }}" class="btn btn-outline-secondary">
+            <i class="bi bi-arrow-clockwise me-1"></i>Refresh Status
+          </a>
+        </div>
+
+        <!-- Status message -->
+        <div id="waMessage" class="text-muted small mb-3">{{ wa_status.message or 'WhatsApp status will appear here.' }}</div>
+
+        <!-- Live QR Screenshot -->
+        <div id="qrContainer" style="display:none;">
+          <div class="fw-semibold mb-2">
+            <i class="bi bi-qr-code me-1"></i>Live QR Code View
+            <span class="badge bg-warning text-dark ms-2">Auto-refreshing every 3s</span>
+          </div>
+          <div class="border rounded overflow-hidden" style="max-width:600px;">
+            <img id="qrImage" src="" style="width:100%;display:block;"
+                 alt="WhatsApp QR Code">
+          </div>
+          <div class="text-muted small mt-2">
+            <i class="bi bi-telephone me-1"></i>
+            Call school now: tell them to open WhatsApp → Settings → Linked Devices → Link a Device → scan the QR above
+          </div>
+        </div>
+
+        <!-- Success state -->
+        <div id="successBox" class="alert alert-success d-none">
+          <i class="bi bi-check-circle-fill me-2"></i>
+          <strong>WhatsApp Connected!</strong> The school can now send challans normally.
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- Client Control Section -->
+<div class="row g-4 mt-2">
+  <div class="col-12">
+    <div class="card border-0 shadow-sm">
+      <div class="card-header bg-white fw-semibold d-flex justify-content-between align-items-center">
+        <span><i class="bi bi-shield-exclamation me-2 text-danger"></i>Client Control</span>
+        {% if lc.status == 'suspended' %}
+          <span class="badge bg-danger fs-6">🔴 SUSPENDED</span>
+        {% elif lc.status == 'active' %}
+          <span class="badge bg-success fs-6">🟢 ACTIVE</span>
+        {% else %}
+          <span class="badge bg-secondary fs-6">{{ lc.status|upper }}</span>
+        {% endif %}
+      </div>
+      <div class="card-body">
+        <div class="row g-4">
+
+          <!-- Block / Unblock -->
+          <div class="col-md-6">
+            <div class="p-3 rounded border h-100">
+              <div class="fw-semibold mb-1"><i class="bi bi-slash-circle me-1 text-danger"></i>Block / Unblock Client</div>
+              <p class="text-muted small mb-3">Suspending stops all challan sending immediately. Restoring re-enables everything.</p>
+
+              {% if lc.status != 'suspended' %}
+              <form method="POST" action="{{ url_for('admin_block_client') }}"
+                    onsubmit="return confirm('BLOCK this school? They will lose access immediately.')">
+                <div class="form-check mb-2">
+                  <input class="form-check-input" type="checkbox" name="notify" value="1" id="blockNotify" checked>
+                  <label class="form-check-label small" for="blockNotify">Send WhatsApp suspension notice to school</label>
+                </div>
+                <button class="btn btn-danger w-100">
+                  <i class="bi bi-slash-circle me-1"></i>Block Client (Suspend License)
+                </button>
+              </form>
+              {% else %}
+              <form method="POST" action="{{ url_for('admin_unblock_client') }}"
+                    onsubmit="return confirm('Restore this school to ACTIVE?')">
+                <div class="form-check mb-2">
+                  <input class="form-check-input" type="checkbox" name="notify" value="1" id="unblockNotify" checked>
+                  <label class="form-check-label small" for="unblockNotify">Send WhatsApp reactivation notice to school</label>
+                </div>
+                <button class="btn btn-success w-100">
+                  <i class="bi bi-check-circle me-1"></i>Unblock Client (Restore License)
+                </button>
+              </form>
+              {% endif %}
+            </div>
+          </div>
+
+          <!-- Custom Warning -->
+          <div class="col-md-6">
+            <div class="p-3 rounded border h-100">
+              <div class="fw-semibold mb-1"><i class="bi bi-exclamation-triangle me-1 text-warning"></i>Send Custom Warning</div>
+              <p class="text-muted small mb-2">Send any message directly to the school's WhatsApp (<strong>{{ lc.admin_phone }}</strong>).</p>
+              <form method="POST" action="{{ url_for('admin_send_warning') }}">
+                <textarea name="warning_message" class="form-control mb-2" rows="4"
+                          placeholder="Type your warning or notice here…" required></textarea>
+                <button class="btn btn-warning w-100">
+                  <i class="bi bi-send me-1"></i>Send Warning via WhatsApp
+                </button>
+              </form>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- License Expiry Alerts Section -->
+<div class="row g-4 mt-2">
+  <div class="col-12">
+    <div class="card">
+      <div class="card-header bg-white fw-semibold d-flex justify-content-between align-items-center">
+        <span><i class="bi bi-patch-exclamation-fill me-2 text-warning"></i>License Expiry Alerts</span>
+        {% set days = lc.days_left %}
+        {% if days is not none and days <= 7 and days >= 0 %}
+          <span class="badge bg-warning text-dark fs-6">⚠️ {{ days }} days left — renew now!</span>
+        {% elif days is not none and days < 0 %}
+          <span class="badge bg-danger fs-6">🔴 EXPIRED {{ lc.expiry_date }}</span>
+        {% else %}
+          <span class="badge bg-success">✅ Active — {{ days }} days left</span>
+        {% endif %}
+      </div>
+      <div class="card-body">
+        <div class="row g-3">
+
+          <!-- License status -->
+          <div class="col-md-4">
+            <div class="p-3 rounded border">
+              <div class="fw-semibold mb-2">Current License</div>
+              <table class="table table-sm table-borderless mb-0">
+                <tr><td class="text-muted">School</td><td><strong>{{ lc.school_name }}</strong></td></tr>
+                <tr><td class="text-muted">Plan</td><td>{{ lc.plan_type|capitalize }}</td></tr>
+                <tr><td class="text-muted">Expires</td><td>{{ lc.expiry_date }}</td></tr>
+                <tr><td class="text-muted">Days Left</td><td>
+                  {% if lc.days_left is not none %}
+                    {% if lc.days_left <= 3 %}
+                      <span class="text-danger fw-bold">{{ lc.days_left }} days</span>
+                    {% elif lc.days_left <= 7 %}
+                      <span class="text-warning fw-bold">{{ lc.days_left }} days</span>
+                    {% else %}
+                      <span class="text-success">{{ lc.days_left }} days</span>
+                    {% endif %}
+                  {% else %}—{% endif %}
+                </td></tr>
+                <tr><td class="text-muted">Admin Phone</td><td>{{ lc.admin_phone }}</td></tr>
+              </table>
+            </div>
+          </div>
+
+          <!-- Payment details -->
+          <div class="col-md-4">
+            <div class="p-3 rounded border">
+              <div class="fw-semibold mb-2">Renewal Payment Details</div>
+              <table class="table table-sm table-borderless mb-0">
+                <tr><td class="text-muted">Bank</td><td>{{ lc.bank_name }}</td></tr>
+                <tr><td class="text-muted">Account</td><td>{{ lc.account_number }}</td></tr>
+                <tr><td class="text-muted">Title</td><td>{{ lc.account_title }}</td></tr>
+                <tr><td class="text-muted">IBAN</td><td><small>{{ lc.iban }}</small></td></tr>
+                <tr><td class="text-muted">Monthly</td><td><strong>Rs. {{ lc.monthly_price }}</strong></td></tr>
+                <tr><td class="text-muted">Yearly</td><td><strong>Rs. {{ lc.yearly_price }}</strong></td></tr>
+              </table>
+            </div>
+          </div>
+
+          <!-- Alerts sent log -->
+          <div class="col-md-4">
+            <div class="p-3 rounded border">
+              <div class="fw-semibold mb-2">Alerts Sent Log</div>
+              {% if alerts %}
+                {% for key, sent_date in alerts.items() %}
+                <div class="d-flex justify-content-between py-1 border-bottom small">
+                  <span>
+                    {% if '7day' in key %}<span class="badge bg-warning text-dark">7 Days</span>
+                    {% elif '3day' in key %}<span class="badge bg-orange" style="background:#F97316;color:white">3 Days</span>
+                    {% elif '1day' in key %}<span class="badge bg-danger">1 Day</span>
+                    {% elif 'expired' in key %}<span class="badge bg-dark">Expired</span>
+                    {% endif %}
+                  </span>
+                  <span class="text-muted">{{ sent_date }}</span>
+                </div>
+                {% endfor %}
+              {% else %}
+                <div class="text-muted small">No alerts sent yet.<br>
+                Alerts auto-send at 7, 3, 1 days before expiry.</div>
+              {% endif %}
+
+              <div class="mt-3">
+                <form method="POST" action="{{ url_for('admin_send_license_alert_now') }}">
+                  <button class="btn btn-warning btn-sm w-100"
+                          onclick="return confirm('Send renewal reminder to school now?')">
+                    <i class="bi bi-send me-1"></i>Send Reminder Now
+                  </button>
+                </form>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% endblock %}
+{% block scripts %}
+<script>
+let pollInterval = null;
+
+function startReconnect() {
+  document.getElementById('btnReconnect').disabled = true;
+  document.getElementById('waMessage').textContent = 'Starting Chrome on school PC...';
+  document.getElementById('waStatusBadge').className = 'badge bg-warning text-dark';
+  document.getElementById('waStatusBadge').textContent = 'Connecting...';
+
+  fetch("{{ url_for('admin_whatsapp_reconnect') }}", { method: 'POST' })
+    .then(r => r.json())
+    .then(() => {
+      startPolling();
+    });
+}
+
+function startPolling() {
+  if (pollInterval) clearInterval(pollInterval);
+  pollInterval = setInterval(pollStatus, 3000);
+  pollStatus();
+}
+
+function pollStatus() {
+  fetch("{{ url_for('api_whatsapp_status') }}")
+    .then(r => r.json())
+    .then(data => {
+      const badge   = document.getElementById('waStatusBadge');
+      const msg     = document.getElementById('waMessage');
+      const qrBox   = document.getElementById('qrContainer');
+      const success = document.getElementById('successBox');
+      const btn     = document.getElementById('btnReconnect');
+
+      msg.textContent = data.message || '';
+
+      if (data.status === 'connected') {
+        clearInterval(pollInterval);
+        badge.className   = 'badge bg-success';
+        badge.textContent = 'Connected ✓';
+        qrBox.style.display = 'none';
+        success.classList.remove('d-none');
+        btn.disabled = false;
+
+      } else if (data.status === 'qr_waiting' || data.status === 'starting') {
+        badge.className   = 'badge bg-warning text-dark';
+        badge.textContent = 'Waiting for QR scan...';
+
+        if (data.screenshot) {
+          qrBox.style.display = 'block';
+          document.getElementById('qrImage').src = 'data:image/png;base64,' + data.screenshot;
+        }
+
+      } else if (data.status === 'error' || data.status === 'timeout') {
+        clearInterval(pollInterval);
+        badge.className   = 'badge bg-danger';
+        badge.textContent = 'Failed';
+        btn.disabled = false;
+
+      } else if (data.status === 'idle') {
+        badge.className   = 'badge bg-secondary';
+        badge.textContent = 'Not Connected';
+      }
+    });
+}
+
+// Check status on page load
+pollStatus();
+</script>
+{% endblock %}

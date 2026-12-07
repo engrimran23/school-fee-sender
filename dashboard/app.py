@@ -2663,17 +2663,30 @@ def admin_whatsapp_reconnect():
                     )
                     if chat_list:
                         _wa_client.is_logged_in = True
-                        # Login done — push the Chrome window off-screen so the
-                        # send job (which reuses this client) runs hidden.
-                        try:
-                            _wa_client.driver.set_window_position(-32000, -32000)
-                            _wa_client.visible = False
-                        except Exception:
-                            pass
                         with _wa_reconnect_lock:
                             _wa_reconnect_status['status']     = 'connected'
-                            _wa_reconnect_status['message']    = 'WhatsApp connected successfully!'
+                            _wa_reconnect_status['message']    = 'WhatsApp connected! Switching to background mode...'
                             _wa_reconnect_status['screenshot'] = b64
+
+                        # The QR window is a HEADED Chrome. Off-screen
+                        # positioning is unreliable — Windows keeps surfacing it
+                        # over the app during sends. Restart the persistent
+                        # client in HEADLESS mode, reusing the now-saved session
+                        # (no new QR needed), so every send runs truly in the
+                        # background with no visible Chrome window.
+                        try:
+                            time.sleep(1.5)  # let the linked session flush to disk
+                            release_wa_client()
+                            with _wa_client_lock:
+                                _wa_client = WhatsAppWebClient(visible=False)
+                                _wa_client._persistent = True
+                            _wa_client.recover_session()
+                        except Exception:
+                            pass
+
+                        with _wa_reconnect_lock:
+                            _wa_reconnect_status['status']  = 'connected'
+                            _wa_reconnect_status['message'] = 'WhatsApp connected successfully!'
                         return
                 except Exception:
                     pass

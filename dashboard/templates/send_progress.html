@@ -1,0 +1,138 @@
+{% extends 'base.html' %}
+{% block title %}Sending Challans…{% endblock %}
+{% block content %}
+
+<h4 class="page-title"><i class="bi bi-send-fill me-2"></i>Sending Fee Challans</h4>
+
+<div class="card p-4" id="progressCard">
+
+  <!-- Status banner -->
+  <div id="statusBanner" class="alert alert-info d-flex align-items-center gap-3 mb-4">
+    <div class="spinner-border spinner-border-sm text-primary" id="spinner"></div>
+    <div id="statusText">Starting… please wait</div>
+  </div>
+
+  <!-- Progress bar -->
+  <div class="mb-2 d-flex justify-content-between">
+    <span class="fw-semibold" id="currentName">—</span>
+    <span class="text-muted small" id="counterText">0 / 0</span>
+  </div>
+  <div class="progress mb-4" style="height:22px;border-radius:12px;">
+    <div id="progressBar"
+         class="progress-bar progress-bar-striped progress-bar-animated bg-success"
+         style="width:0%;font-size:.85rem;font-weight:600;transition:width .5s ease;">
+      0%
+    </div>
+  </div>
+
+  <!-- Live stat cards -->
+  <div class="row g-3 mb-4">
+    <div class="col-6 col-md-3">
+      <div class="card stat-card p-3 text-center" style="border-color:#10B981">
+        <div class="text-muted small">Sent</div>
+        <div class="fs-2 fw-bold" style="color:#10B981" id="statSent">0</div>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="card stat-card p-3 text-center" style="border-color:#EF4444">
+        <div class="text-muted small">Failed</div>
+        <div class="fs-2 fw-bold text-danger" id="statFailed">0</div>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="card stat-card p-3 text-center" style="border-color:#F59E0B">
+        <div class="text-muted small">Skipped (Paid)</div>
+        <div class="fs-2 fw-bold" style="color:#B45309" id="statSkippedPaid">0</div>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="card stat-card p-3 text-center" style="border-color:#6366F1">
+        <div class="text-muted small">Duplicate</div>
+        <div class="fs-2 fw-bold" style="color:#6366F1" id="statSkippedDup">0</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Mode badge -->
+  <div class="text-center text-muted small">
+    {% if job.dry_run %}
+      <span class="badge bg-warning text-dark fs-6 px-3 py-2">
+        <i class="bi bi-shield-check me-1"></i>DRY RUN MODE — No WhatsApp messages sent
+      </span>
+    {% else %}
+      <span class="badge bg-success fs-6 px-3 py-2">
+        <i class="bi bi-whatsapp me-1"></i>LIVE MODE — Sending via WhatsApp
+      </span>
+    {% endif %}
+  </div>
+
+</div>
+
+{% endblock %}
+{% block scripts %}
+<script>
+const jobId   = "{{ job_id }}";
+const apiUrl  = `/api/send/progress/${jobId}`;
+let interval  = null;
+
+function update() {
+  fetch(apiUrl)
+    .then(r => r.json())
+    .then(job => {
+      const pct      = job.progress || 0;
+      const total    = job.total    || 0;
+      const idx      = job.current_idx || 0;
+      const name     = job.current_name || '—';
+      const status   = job.status || 'starting';
+
+      // Progress bar
+      document.getElementById('progressBar').style.width = pct + '%';
+      document.getElementById('progressBar').textContent  = pct + '%';
+      document.getElementById('counterText').textContent  = `${idx} / ${total}`;
+      document.getElementById('currentName').textContent  = status === 'done' ? 'Completed!' : name;
+
+      // Stat cards
+      document.getElementById('statSent').textContent        = job.sent        || 0;
+      document.getElementById('statFailed').textContent      = job.failed      || 0;
+      document.getElementById('statSkippedPaid').textContent = job.skipped_paid || 0;
+      document.getElementById('statSkippedDup').textContent  = job.skipped_dup  || 0;
+
+      // Status banner
+      const banner  = document.getElementById('statusBanner');
+      const spinner = document.getElementById('spinner');
+      const text    = document.getElementById('statusText');
+      const bar     = document.getElementById('progressBar');
+
+      if (status === 'done') {
+        clearInterval(interval);
+        spinner.classList.add('d-none');
+        banner.className = 'alert alert-success d-flex align-items-center gap-3 mb-4';
+        text.innerHTML   = `<strong>Done!</strong> Sent: ${job.sent} &nbsp;|&nbsp; Failed: ${job.failed} &nbsp;|&nbsp; Skipped: ${job.skipped_paid} &nbsp;|&nbsp; Duplicate: ${job.skipped_dup}`;
+        bar.classList.remove('progress-bar-animated', 'progress-bar-striped');
+        bar.style.width = '100%';
+        bar.textContent = '100%';
+        // Redirect to history after 2 seconds
+        setTimeout(() => { window.location.href = '/history'; }, 2000);
+
+      } else if (status === 'error') {
+        clearInterval(interval);
+        spinner.classList.add('d-none');
+        banner.className = 'alert alert-danger d-flex align-items-center gap-3 mb-4';
+        text.innerHTML   = `<strong>Error:</strong> ${job.error || 'Unknown error'}`;
+        bar.classList.remove('progress-bar-animated');
+        bar.classList.add('bg-danger');
+
+      } else if (status === 'running') {
+        text.textContent = `Sending challan ${idx} of ${total}…`;
+      } else {
+        text.textContent = 'Starting WhatsApp session… please wait';
+      }
+    })
+    .catch(() => {});
+}
+
+// Poll every 2 seconds
+interval = setInterval(update, 2000);
+update(); // immediate first call
+</script>
+{% endblock %}

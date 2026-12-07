@@ -1,0 +1,143 @@
+{% extends 'base.html' %}
+{% block title %}Send Challan — Preview{% endblock %}
+{% block content %}
+
+<div class="d-flex align-items-center mb-4">
+  <a href="{{ url_for('students') }}" class="btn btn-outline-secondary btn-sm me-3">
+    <i class="bi bi-arrow-left"></i>
+  </a>
+  <h4 class="page-title mb-0">
+    <i class="bi bi-send-fill me-2"></i>Send Challan — Preview
+  </h4>
+</div>
+
+<div class="row g-4">
+
+  <!-- Student & Fee Details -->
+  <div class="col-lg-7">
+    <div class="card mb-4">
+      <div class="card-header bg-white fw-semibold">
+        <i class="bi bi-person-fill me-2 text-primary"></i>Student Details
+      </div>
+      <div class="card-body">
+        <table class="table table-borderless mb-0">
+          <tr>
+            <td class="text-muted" style="width:40%">Name</td>
+            <td><strong>{{ record.student_name }}</strong></td>
+          </tr>
+          <tr>
+            <td class="text-muted">Class</td>
+            <td>{{ record['class'] }}</td>
+          </tr>
+          <tr>
+            <td class="text-muted">Roll Number</td>
+            <td>{{ record.roll_number }}</td>
+          </tr>
+          <tr>
+            <td class="text-muted">Parent Phone</td>
+            <td><i class="bi bi-whatsapp text-success me-1"></i>{{ record.parent_phone }}</td>
+          </tr>
+          <tr>
+            <td class="text-muted">Due Date</td>
+            <td>{{ record.due_date.strftime('%d-%b-%Y') }}</td>
+          </tr>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header bg-white fw-semibold">
+        <i class="bi bi-receipt me-2 text-success"></i>Fee Breakdown
+      </div>
+      <div class="card-body p-0">
+        <table class="table mb-0">
+          <thead>
+            <tr><th>Description</th><th class="text-end">Amount (Rs.)</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Tuition Fee</td>
+              <td class="text-end">{{ '{:,.0f}'.format(record.tuition_fee) }}</td>
+            </tr>
+            <tr>
+              <td>Transport Fee</td>
+              <td class="text-end">{{ '{:,.0f}'.format(record.transport_fee) }}</td>
+            </tr>
+            <tr>
+              <td>Other Fees</td>
+              <td class="text-end">{{ '{:,.0f}'.format(record.other_fees) }}</td>
+            </tr>
+            {% if record.late_fee > 0 %}
+            <tr class="table-danger">
+              <td>Late Fee</td>
+              <td class="text-end">{{ '{:,.0f}'.format(record.late_fee) }}</td>
+            </tr>
+            {% endif %}
+            {% if record.outstanding_balance > 0 and record.outstanding_balance != record.total_amount %}
+            <tr style="background:#FFF3CD;font-weight:600;color:#7B341E;">
+              <td><i class="bi bi-exclamation-circle me-1"></i>Previous Outstanding Balance</td>
+              <td class="text-end">Rs. {{ '{:,.0f}'.format(record.outstanding_balance) }}</td>
+            </tr>
+            {% endif %}
+            <tr class="table-primary fw-bold">
+              <td>Total Payable</td>
+              <td class="text-end">Rs. {{ '{:,.0f}'.format(record.total_amount) }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- School & Action -->
+  <div class="col-lg-5">
+
+    {% if profile %}
+    <div class="card mb-4">
+      <div class="card-header bg-white fw-semibold">
+        <i class="bi bi-building me-2 text-warning"></i>School
+      </div>
+      <div class="card-body d-flex align-items-center gap-3">
+        <img src="{{ url_for('school_logo', sid=profile.school_id) }}"
+             style="width:56px;height:56px;object-fit:contain;border-radius:8px;border:1px solid #e5e7eb;">
+        <div>
+          <div class="fw-bold" style="color:{{ profile.header_color }}">{{ profile.name }}</div>
+          <div class="text-muted small">{{ profile.bank_name }}</div>
+          <div class="text-muted small">{{ profile.phone }}</div>
+        </div>
+      </div>
+    </div>
+    {% endif %}
+
+    <div class="card border-success">
+      <div class="card-header bg-success text-white fw-semibold">
+        <i class="bi bi-whatsapp me-2"></i>Ready to Send
+      </div>
+      <div class="card-body">
+        <p class="text-muted mb-3">
+          A PDF fee challan will be generated and sent to
+          <strong>{{ record.parent_phone }}</strong> via WhatsApp.
+        </p>
+
+        <div class="alert alert-info py-2 small mb-3">
+          <i class="bi bi-info-circle me-1"></i>
+          Chrome will open in the background — do not close it while sending.
+        </div>
+
+        <!-- Confirm Send -->
+        <form method="POST" action="{{ url_for('student_send_challan', sid=student_id) }}">
+          <button type="submit" class="btn btn-success w-100 btn-lg mb-2">
+            <i class="bi bi-send-fill me-2"></i>Confirm & Send Challan
+          </button>
+        </form>
+
+        <a href="{{ url_for('students') }}" class="btn btn-outline-secondary w-100">
+          <i class="bi bi-x-circle me-1"></i>Cancel
+        </a>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+{% endblock %}

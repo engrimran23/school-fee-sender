@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#075E54">
+<title>Install Fee Sender</title>
+<link rel="manifest" href="/static/manifest.json">
+<link rel="apple-touch-icon" href="/static/icon-192.png">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+<style>
+* { margin:0; padding:0; box-sizing:border-box; }
+body {
+  font-family: -apple-system, 'Segoe UI', sans-serif;
+  background: linear-gradient(160deg, #075E54 0%, #128C7E 50%, #25D366 100%);
+  min-height: 100vh;
+  display: flex; align-items: center; justify-content: center;
+  padding: 24px 16px;
+}
+.card {
+  background: #fff;
+  border-radius: 28px;
+  padding: 36px 24px 28px;
+  max-width: 360px; width: 100%;
+  text-align: center;
+  box-shadow: 0 12px 40px rgba(0,0,0,.25);
+}
+
+/* App Icon */
+.app-icon {
+  width: 100px; height: 100px;
+  background: #075E54;
+  border-radius: 24px;
+  margin: 0 auto 18px;
+  display: flex; align-items: center; justify-content: center;
+  box-shadow: 0 6px 20px rgba(7,94,84,.4);
+  position: relative;
+}
+.app-icon i { font-size: 2.6rem; color: #25D366; }
+.verified-badge {
+  position: absolute; bottom: -6px; right: -6px;
+  width: 28px; height: 28px; background: #25D366;
+  border-radius: 50%; border: 3px solid #fff;
+  display: flex; align-items: center; justify-content: center;
+  font-size: .8rem; color: #fff;
+}
+
+.app-name { font-size: 1.5rem; font-weight: 800; color: #111; margin-bottom: 4px; }
+.app-tagline { font-size: .85rem; color: #667781; margin-bottom: 20px; }
+
+/* Rating row */
+.meta-row {
+  display: flex; justify-content: center; gap: 24px;
+  margin-bottom: 22px; padding: 14px 0;
+  border-top: 1px solid #f0f2f5; border-bottom: 1px solid #f0f2f5;
+}
+.meta-item { text-align: center; }
+.meta-item .val { font-size: 1rem; font-weight: 800; color: #111; }
+.meta-item .lbl { font-size: .68rem; color: #667781; margin-top: 2px; }
+
+/* Install button */
+#install-btn {
+  width: 100%;
+  background: #25D366;
+  color: #fff; border: none;
+  border-radius: 14px;
+  padding: 16px;
+  font-size: 1.05rem; font-weight: 700;
+  cursor: pointer;
+  display: flex; align-items: center; justify-content: center; gap: 10px;
+  box-shadow: 0 4px 16px rgba(37,211,102,.4);
+  transition: transform .12s;
+  margin-bottom: 10px;
+}
+#install-btn:active { transform: scale(.97); }
+#install-btn i { font-size: 1.3rem; }
+
+.open-btn {
+  width: 100%;
+  background: #f0f2f5;
+  color: #075E54; border: none;
+  border-radius: 14px;
+  padding: 14px;
+  font-size: .95rem; font-weight: 700;
+  cursor: pointer; text-decoration: none;
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  transition: background .12s;
+  margin-bottom: 20px;
+}
+.open-btn:active { background: #e0e4e7; }
+
+/* Features */
+.features { text-align: left; }
+.feature {
+  display: flex; align-items: center; gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid #f0f2f5;
+  font-size: .85rem; color: #333;
+}
+.feature:last-child { border-bottom: none; }
+.feature .f-icon {
+  width: 36px; height: 36px; border-radius: 10px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 1rem; flex-shrink: 0;
+}
+
+/* iOS manual steps (shown only if auto-install not available) */
+#manual-steps {
+  display: none;
+  background: #f0fdf4; border-radius: 14px;
+  padding: 14px; text-align: left; margin-bottom: 16px;
+}
+#manual-steps p { font-size: .78rem; color: #065f46; font-weight: 700; margin-bottom: 10px; }
+.step { display: flex; gap: 10px; align-items: flex-start; margin-bottom: 8px; font-size: .78rem; color: #333; }
+.step-n {
+  width: 22px; height: 22px; background: #075E54; color: #fff;
+  border-radius: 50%; display: flex; align-items: center; justify-content: center;
+  font-size: .68rem; font-weight: 700; flex-shrink: 0;
+}
+
+.footer { margin-top: 18px; font-size: .7rem; color: #aaa; }
+</style>
+</head>
+<body>
+<div class="card">
+
+  <!-- App Icon -->
+  <div class="app-icon">
+    <i class="bi bi-send-fill"></i>
+    <div class="verified-badge"><i class="bi bi-check-lg"></i></div>
+  </div>
+
+  <div class="app-name">Fee Sender</div>
+  <div class="app-tagline">School Fee Management &amp; WhatsApp Challans</div>
+
+  <!-- Stats row -->
+  <div class="meta-row">
+    <div class="meta-item">
+      <div class="val">4.8 &#9733;</div>
+      <div class="lbl">Rating</div>
+    </div>
+    <div class="meta-item">
+      <div class="val">Free</div>
+      <div class="lbl">Price</div>
+    </div>
+    <div class="meta-item">
+      <div class="val">PWA</div>
+      <div class="lbl">App Type</div>
+    </div>
+  </div>
+
+  <!-- Manual steps (shown when auto-prompt not available) -->
+  <div id="manual-steps">
+    <p><i class="bi bi-info-circle-fill me-1"></i> How to Install:</p>
+    <div class="step"><div class="step-n">1</div><span>Open this page in <strong>Chrome</strong> browser</span></div>
+    <div class="step"><div class="step-n">2</div><span>Tap the <strong>3-dot menu</strong> (top right)</span></div>
+    <div class="step"><div class="step-n">3</div><span>Tap <strong>"Add to Home Screen"</strong> → <strong>Install</strong></span></div>
+    <div class="step"><div class="step-n">4</div><span>App icon appears on your home screen!</span></div>
+  </div>
+
+  <!-- Buttons -->
+  <button id="install-btn">
+    <i class="bi bi-download"></i> Install App — Free
+  </button>
+
+  <a href="/app" class="open-btn">
+    <i class="bi bi-box-arrow-up-right"></i> Open in Browser
+  </a>
+
+  <!-- Features -->
+  <div class="features">
+    <div class="feature">
+      <div class="f-icon" style="background:#e7fbe6"><i class="bi bi-whatsapp" style="color:#25D366"></i></div>
+      <span>Send fee challans via WhatsApp instantly</span>
+    </div>
+    <div class="feature">
+      <div class="f-icon" style="background:#e8f4fd"><i class="bi bi-people-fill" style="color:#0369a1"></i></div>
+      <span>Manage unlimited students &amp; schools</span>
+    </div>
+    <div class="feature">
+      <div class="f-icon" style="background:#fef3c7"><i class="bi bi-file-earmark-pdf-fill" style="color:#d97706"></i></div>
+      <span>Auto-generate PDF fee vouchers</span>
+    </div>
+    <div class="feature">
+      <div class="f-icon" style="background:#f3e8ff"><i class="bi bi-calendar-check-fill" style="color:#7c3aed"></i></div>
+      <span>Scheduled monthly auto-sending</span>
+    </div>
+  </div>
+
+  <div class="footer">Works offline &bull; No app store needed &bull; Free install</div>
+</div>
+
+<script>
+let deferredPrompt = null;
+const installBtn = document.getElementById('install-btn');
+const manualSteps = document.getElementById('manual-steps');
+
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault();
+  deferredPrompt = e;
+  installBtn.style.display = 'flex';
+  manualSteps.style.display = 'none';
+});
+
+installBtn.addEventListener('click', async () => {
+  if (deferredPrompt) {
+    deferredPrompt.prompt();
+    const { outcome } = await deferredPrompt.userChoice;
+    deferredPrompt = null;
+    if (outcome === 'accepted') {
+      installBtn.innerHTML = '<i class="bi bi-check-circle-fill"></i> Installed!';
+      installBtn.style.background = '#075E54';
+      setTimeout(() => { window.location.href = '/app'; }, 1500);
+    }
+  } else {
+    manualSteps.style.display = 'block';
+    installBtn.style.display = 'none';
+  }
+});
+
+// Already installed?
+window.addEventListener('appinstalled', () => {
+  installBtn.innerHTML = '<i class="bi bi-check-circle-fill"></i> Already Installed';
+  installBtn.style.background = '#075E54';
+});
+
+// Register service worker
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('/static/sw.js').catch(() => {});
+}
+</script>
+</body>
+</html>

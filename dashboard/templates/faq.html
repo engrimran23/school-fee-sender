@@ -1,0 +1,231 @@
+{% extends 'base.html' %}
+{% block title %}FAQ{% endblock %}
+{% block content %}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <h4 class="page-title mb-0"><i class="bi bi-question-circle me-2"></i>Frequently Asked Questions</h4>
+  <span class="text-muted small">50 questions across 10 categories</span>
+</div>
+
+<!-- Search -->
+<div class="card mb-4">
+  <div class="card-body py-3">
+    <div class="input-group">
+      <span class="input-group-text bg-white"><i class="bi bi-search text-muted"></i></span>
+      <input type="text" id="faqSearch" class="form-control border-start-0"
+             placeholder="Search questions…" oninput="filterFAQ(this.value)">
+      <button class="btn btn-outline-secondary" onclick="document.getElementById('faqSearch').value='';filterFAQ('')">
+        <i class="bi bi-x-lg"></i>
+      </button>
+    </div>
+  </div>
+</div>
+
+<div id="faqNoResults" class="alert alert-warning d-none">
+  <i class="bi bi-exclamation-circle me-2"></i>No questions match your search.
+</div>
+
+<!-- Categories -->
+{% set categories = [
+  ("1", "bi-rocket-takeoff", "Getting Started", [
+    ("Q1","What is the School Fee Sender AI Employee?",
+     "It's an automated system that sends fee vouchers (challans) to parents via WhatsApp. Instead of manually typing messages for hours, you just put your student data in an Excel file, click a button, and all parents receive professional PDF vouchers automatically in 10 minutes."),
+    ("Q2","Do I need technical knowledge to use this?",
+     "No! If you can use Excel and double-click a file, you can use this system. It's designed for non-technical school staff."),
+    ("Q3","How long does setup take?",
+     "30 minutes. We install everything, train your staff, and test it with your data. You're ready to use it immediately."),
+    ("Q4","Do I need to scan the QR code every time?",
+     "No! You scan the QR code ONCE during setup. After that, the system logs in automatically. You never need to scan again (unless the session expires after several weeks).")
+  ]),
+  ("2", "bi-table", "Adding Student Data", [
+    ("Q5","How do I add my school's fee challan data?",
+     "<strong>Step 1:</strong> Go to Students → Upload File and select your Excel file.<br><strong>Step 2:</strong> Your Excel must have these columns: Student Name, Class, Roll Number, Parent Phone, Tuition Fee, Transport Fee, Other Fees, Total Amount, Due Date.<br><strong>Step 3:</strong> Click Upload. Done!"),
+    ("Q6","What information do I need for each student?",
+     "<table class='table table-sm table-bordered mt-2'><thead><tr><th>Column</th><th>Example</th><th>Required</th></tr></thead><tbody><tr><td>Student Name</td><td>Ahmed Ali</td><td>✅</td></tr><tr><td>Class</td><td>5-A</td><td>✅</td></tr><tr><td>Roll Number</td><td>2024001</td><td>✅</td></tr><tr><td>Parent Phone</td><td>+923001234567</td><td>✅</td></tr><tr><td>Tuition Fee</td><td>5000</td><td>✅</td></tr><tr><td>Total Amount</td><td>7500</td><td>✅</td></tr><tr><td>Due Date</td><td>2026-05-25</td><td>✅</td></tr></tbody></table>"),
+    ("Q7","Can I export data from my school management system?",
+     "Yes! Most school systems export to Excel. Export your fee data, map it to our column names, and upload."),
+    ("Q8","What if I have additional fee types (exam fee, library fee)?",
+     "Use the <strong>Other Fees</strong> column. Combine multiple fees there. For example: Exam Fee (500) + Library Fee (300) = 800 in Other Fees."),
+    ("Q9","Can I send to specific students only?",
+     "Yes! Create an Excel file with only those students — defaulters, one class, transport students, etc. — and upload just that file.")
+  ]),
+  ("3", "bi-send-fill", "Sending Fee Challans", [
+    ("Q10","How do I send fee challans to all parents?",
+     "<strong>Step 1:</strong> Go to Send Challans in the left menu.<br><strong>Step 2:</strong> Select your school and Excel file.<br><strong>Step 3:</strong> Optionally tick Dry Run to preview.<br><strong>Step 4:</strong> Click Confirm &amp; Send. Chrome opens automatically and sends to all parents."),
+    ("Q11","How long does it take to send to 500 parents?",
+     "About 10–15 minutes. The system sends 1–2 seconds per message. 500 students = 10–15 minutes. You can minimize and do other work."),
+    ("Q12","Can I test before sending to real parents?",
+     "Yes! Tick the <strong>Dry Run</strong> checkbox before sending. It will show exactly what would be sent without actually delivering any messages."),
+    ("Q13","What happens if I need to send to multiple classes?",
+     "<strong>Option 1:</strong> One file with all classes — send once.<br><strong>Option 2:</strong> Separate files per class — upload each and send individually."),
+    ("Q14","Can I schedule automatic sending every month?",
+     "Yes! The monthly scheduler can automate this. Go to the scheduler settings to configure automatic sending on the 1st of every month.")
+  ]),
+  ("4", "bi-telephone", "Parent Phone Numbers", [
+    ("Q15","What format should parent phone numbers be?",
+     "Phone numbers MUST include the country code with a + prefix.<br><span class='text-success fw-bold'>✅ Correct:</span> +923001234567 (Pakistan), +971501234567 (UAE)<br><span class='text-danger fw-bold'>❌ Wrong:</span> 03001234567 (missing +92), 923001234567 (missing +)"),
+    ("Q16","What if a parent's phone number is wrong?",
+     "The system marks it as failed in History. Correct the number in your Excel file and use History → Retry to resend."),
+    ("Q17","Can I send to multiple numbers for one student?",
+     "Add the student twice with different phone numbers (e.g., mother and father) and slightly different roll numbers like 2024001-M and 2024001-F."),
+    ("Q18","What if a parent doesn't have WhatsApp?",
+     "The message will fail. You can then send a printed challan, ask them to install WhatsApp, or use an SMS integration add-on."),
+    ("Q19","How do I know which parents received the challan?",
+     "Go to History — it shows every send with status: Sent ✅, Failed ❌, or Pending ⏳. Failed ones have a Retry button.")
+  ]),
+  ("5", "bi-file-earmark-pdf", "PDF Vouchers", [
+    ("Q20","What does the fee challan look like?",
+     "A professional PDF with school logo, name, student details, fee breakdown (Tuition, Transport, Other), total amount, due date, unique challan ID, and bank payment instructions."),
+    ("Q21","Can I make challans look exactly like my school's existing voucher?",
+     "Yes! Go to Schools → drag your existing fee voucher PDF onto your school card. The system will replicate its exact layout — same logo, fonts, colors, and table positions — for all future challans."),
+    ("Q22","Where are the PDF challans saved?",
+     "All PDFs save automatically to <code>data/output/challans/</code>. You can also download any challan from History → Download button."),
+    ("Q23","Can parents print the challan?",
+     "Yes! Parents receive a PDF via WhatsApp. They can view it, download it, and print it at any shop."),
+    ("Q24","What if I need to resend a challan to a parent?",
+     "Go to History, find the student's challan, and click the Retry button. Or download the PDF and send it manually on WhatsApp.")
+  ]),
+  ("6", "bi-graph-up", "Tracking & Reports", [
+    ("Q25","How do I know if all messages were sent successfully?",
+     "Go to History after sending. It shows total sent, failed, and skipped. Each row shows the student name, phone, status, and timestamp."),
+    ("Q26","What if some messages failed?",
+     "Go to History → click Retry on failed messages. Common causes: invalid phone number, number not on WhatsApp, internet interruption."),
+    ("Q27","Can I see history of all sent messages?",
+     "Yes — the History page shows all sent messages with full details. The database keeps records permanently."),
+    ("Q28","How do I track which parents have paid?",
+     "Go to Payments, enter the student roll number and amount paid. The system updates the outstanding balance automatically: Issued → Partial → Paid."),
+    ("Q29","Can I generate monthly reports?",
+     "The Dashboard shows monthly stats. The History and Payments pages have complete records. Custom export reports can be added as a feature.")
+  ]),
+  ("7", "bi-tools", "Troubleshooting", [
+    ("Q30","What if I get 'Invalid phone number' error?",
+     "Ensure numbers: start with + (plus sign), include country code (+92 for Pakistan), have no spaces or dashes. Correct format: +923001234567"),
+    ("Q31","What if I get 'File not found' error?",
+     "Make sure the Excel file is uploaded via Students → Upload File. Only uploaded files appear in the Send Challans dropdown."),
+    ("Q32","What if WhatsApp asks for QR code again?",
+     "Scan the QR code once — the session saves for 2–4 weeks. It resets if you manually log out of WhatsApp Web or the session expires."),
+    ("Q33","What if the system is slow?",
+     "Normal! Sending takes 1–2 seconds per message. 500 students = 10–15 minutes. Don't close the browser window while sending."),
+    ("Q34","What if I closed the window while sending?",
+     "Check History to see what was sent. Use the Retry button on failed/pending messages to continue."),
+    ("Q35","What if my internet drops during sending?",
+     "Messages during the outage are marked failed. Once internet is back, go to History and use Retry on the failed ones.")
+  ]),
+  ("8", "bi-laptop", "Technical Questions", [
+    ("Q36","What software do I need?",
+     "Windows computer, internet connection, Google Chrome browser, and a WhatsApp account. Python and all other dependencies are included."),
+    ("Q37","Does my data go to the cloud?",
+     "No! Everything stays on your computer: student data, PDFs, and database. Only the WhatsApp messages are sent via the internet."),
+    ("Q38","Is my data secure?",
+     "Yes. All data is stored locally. WhatsApp messages are end-to-end encrypted by WhatsApp. Only authorized staff with computer access can see the data."),
+    ("Q39","What if my computer crashes?",
+     "Your data is on the hard drive: Excel files in <code>data/input/</code>, PDFs in <code>data/output/challans/</code>, database in <code>database/</code>. Back these up regularly to an external drive."),
+    ("Q40","Can I use this on multiple computers?",
+     "Yes — install on each computer separately. Each needs its own WhatsApp login. Alternatively, one computer can serve as the central sender.")
+  ]),
+  ("9", "bi-calendar-month", "Monthly Workflow", [
+    ("Q41","What's the typical monthly workflow?",
+     "<strong>Day 1:</strong> Export student fee data → prepare Excel file → upload via Students → Upload File.<br><strong>Day 2:</strong> Send Challans → select school + file → Confirm &amp; Send → wait 10–15 min → check History.<br><strong>Day 3:</strong> Retry any failed sends.<br><br><strong>Total time: ~30 minutes/month</strong> vs 5+ hours manually."),
+    ("Q42","Can I send reminders to defaulters?",
+     "Yes! Create an Excel with only defaulter students, update the Due Date to show overdue, add late fee if applicable, and send normally."),
+    ("Q43","Can I send different messages to different classes?",
+     "Create separate Excel files per class and send each individually. The challan format is the same but fee amounts per student are different.")
+  ]),
+  ("10", "bi-currency-rupee", "Pricing & Support", [
+    ("Q44","How much does it cost?",
+     "<table class='table table-sm table-bordered mt-2'><thead><tr><th>Plan</th><th>Duration</th><th>Price</th></tr></thead><tbody><tr><td><strong>Trial</strong></td><td>7 days</td><td><span class='badge bg-success'>Free</span></td></tr><tr><td><strong>Monthly</strong></td><td>30 days</td><td>Rs. 5,000 / month</td></tr><tr><td><strong>Yearly</strong></td><td>365 days</td><td>Rs. 50,000 / year</td></tr></tbody></table>Includes: installation, staff training, all documentation, and WhatsApp support."),
+    ("Q45","What support do you provide?",
+     "Installation + setup (30 min), staff training (30 min), 1-month email support included, extended support available (Rs. 10,000 for 3 months), phone/WhatsApp support during business hours."),
+    ("Q46","Can I get a refund?",
+     "Yes — 7-day satisfaction guarantee. If not satisfied within 7 days, full refund, no questions asked."),
+    ("Q47","What custom features are available?",
+     "Custom PDF design with logo: Rs. 20,000 | SMS integration: Rs. 30,000 | Payment link integration: Rs. 40,000 | Monthly automation: Rs. 15,000 | Custom reports: Rs. 10,000")
+  ])
+] %}
+
+{% for cat_id, icon, cat_title, questions in categories %}
+<div class="card mb-3 faq-category">
+  <div class="card-header d-flex align-items-center gap-2" style="background:#F0F7FF;cursor:pointer"
+       onclick="toggleCategory('cat{{ cat_id }}')">
+    <i class="bi {{ icon }} text-primary"></i>
+    <span class="fw-semibold text-primary">{{ cat_id }}. {{ cat_title }}</span>
+    <span class="badge bg-primary ms-1" style="font-size:.75rem">{{ questions|length }}</span>
+    <i class="bi bi-chevron-down ms-auto" id="chevron-cat{{ cat_id }}"></i>
+  </div>
+  <div class="card-body p-0" id="cat{{ cat_id }}">
+    <div class="accordion accordion-flush" id="acc{{ cat_id }}">
+      {% for qid, question, answer in questions %}
+      <div class="accordion-item faq-item">
+        <h2 class="accordion-header">
+          <button class="accordion-button collapsed py-3" type="button"
+                  data-bs-toggle="collapse" data-bs-target="#q{{ cat_id }}-{{ loop.index }}">
+            <span class="badge bg-light text-primary border border-primary me-2" style="font-size:.75rem;min-width:38px">{{ qid }}</span>
+            <span class="faq-question">{{ question }}</span>
+          </button>
+        </h2>
+        <div id="q{{ cat_id }}-{{ loop.index }}" class="accordion-collapse collapse"
+             data-bs-parent="#acc{{ cat_id }}">
+          <div class="accordion-body text-muted" style="font-size:.93rem">
+            {{ answer|safe }}
+          </div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+{% endfor %}
+
+<!-- Contact footer -->
+<div class="card mt-4" style="background:linear-gradient(135deg,#1E3A5F,#2563EB);color:#fff">
+  <div class="card-body text-center py-4">
+    <i class="bi bi-headset fs-2 mb-2 d-block"></i>
+    <h5 class="fw-bold mb-1">Still have questions?</h5>
+    <p class="mb-3 opacity-75">We're here to help during business hours.</p>
+    <div class="d-flex justify-content-center gap-3 flex-wrap">
+      <span><i class="bi bi-telephone me-1"></i>engrimranmanik27@gmail.com</span>
+    </div>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+function toggleCategory(id) {
+  const el = document.getElementById(id);
+  const chev = document.getElementById('chevron-' + id);
+  const isHidden = el.style.display === 'none';
+  el.style.display = isHidden ? '' : 'none';
+  chev.className = isHidden ? 'bi bi-chevron-up ms-auto' : 'bi bi-chevron-down ms-auto';
+}
+
+function filterFAQ(query) {
+  const q = query.toLowerCase().trim();
+  const items = document.querySelectorAll('.faq-item');
+  const categories = document.querySelectorAll('.faq-category');
+  let totalVisible = 0;
+
+  items.forEach(item => {
+    const text = item.querySelector('.faq-question').textContent.toLowerCase()
+                + item.querySelector('.accordion-body').textContent.toLowerCase();
+    const match = !q || text.includes(q);
+    item.style.display = match ? '' : 'none';
+    if (match) totalVisible++;
+  });
+
+  // Show/hide category cards based on visible items
+  categories.forEach(cat => {
+    const visible = [...cat.querySelectorAll('.faq-item')].some(i => i.style.display !== 'none');
+    cat.style.display = visible ? '' : 'none';
+    if (q && visible) {
+      // Expand category when searching
+      const body = cat.querySelector('.card-body');
+      if (body) body.style.display = '';
+    }
+  });
+
+  document.getElementById('faqNoResults').classList.toggle('d-none', totalVisible > 0 || !q);
+}
+</script>
+{% endblock %}
