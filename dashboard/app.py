@@ -2623,19 +2623,27 @@ def admin_whatsapp_reconnect():
     def _reconnect():
         global _wa_client
         from core.whatsapp_web_client import WhatsAppWebClient
-        import base64, io
+        import base64, io, sys
 
         # Release old client
         release_wa_client()
 
-        # Start new client with Chrome VISIBLE so school can scan QR
+        # On a headless Linux server (EC2/cloud) there is no display, so Chrome
+        # cannot open a visible window. Use headless mode and stream the QR code
+        # via the screenshot loop below — the browser UI will show it automatically.
+        _headless_server = (sys.platform != 'win32' and
+                            not os.environ.get('DISPLAY'))
+
         with _wa_client_lock:
-            _wa_client = WhatsAppWebClient(visible=True)
+            _wa_client = WhatsAppWebClient(visible=not _headless_server)
             _wa_client._persistent = True
 
         with _wa_reconnect_lock:
             _wa_reconnect_status['status']  = 'qr_waiting'
-            _wa_reconnect_status['message'] = 'Chrome opened — QR code is showing. Tell school to scan.'
+            if _headless_server:
+                _wa_reconnect_status['message'] = 'Loading WhatsApp Web... QR code will appear below in a few seconds. Scan it with your phone.'
+            else:
+                _wa_reconnect_status['message'] = 'Chrome opened — QR code is showing. Tell school to scan.'
 
         # Navigate to WhatsApp Web
         try:
@@ -2651,8 +2659,26 @@ def admin_whatsapp_reconnect():
             # Take screenshots every 3s while waiting for login (up to 5 min)
             for _ in range(100):
                 try:
-                    # Capture Chrome screenshot
-                    png = _wa_client.driver.get_screenshot_as_png()
+                    # Try to capture just the QR canvas element for a clean scan image.
+                    # Falls back to full-page screenshot if the element isn't found yet.
+                    png = None
+                    try:
+                        qr_el = _wa_client.driver.find_element(
+                            By.CSS_SELECTOR, "canvas[aria-label='Scan this QR code to link a device']"
+                        )
+                        png = qr_el.screenshot_as_png
+                    except Exception:
+                        pass
+                    if not png:
+                        try:
+                            qr_el = _wa_client.driver.find_element(
+                                By.CSS_SELECTOR, "div[data-testid='qrcode'] canvas, canvas"
+                            )
+                            png = qr_el.screenshot_as_png
+                        except Exception:
+                            pass
+                    if not png:
+                        png = _wa_client.driver.get_screenshot_as_png()
                     b64 = base64.b64encode(png).decode('utf-8')
                     with _wa_reconnect_lock:
                         _wa_reconnect_status['screenshot'] = b64
