@@ -214,12 +214,24 @@
 
   {% else %}
 
-  <!-- No license -->
+  <!-- No local license — show online trial/activation info -->
   <div class="col-12">
     <div class="card text-center py-5" style="border:2px dashed #CBD5E1;">
-      <i class="bi bi-file-earmark-x display-4 text-muted mb-3"></i>
-      <h5 class="text-muted">No License File Found</h5>
-      <p class="text-muted mb-3">Contact your administrator to activate this system.</p>
+      <i class="bi bi-patch-question display-4 text-primary mb-3"></i>
+      {% if trial_remaining > 0 %}
+        <h5 class="fw-bold">Free Trial Active</h5>
+        <p class="text-muted mb-3">You have <strong>{{ trial_remaining }} free send(s)</strong> remaining.<br>
+          Activate a license key below to get unlimited access.</p>
+      {% else %}
+        <h5 class="fw-bold">No Active License</h5>
+        <p class="text-muted mb-3">Your free trial has been used. Enter your license key below to continue.</p>
+      {% endif %}
+      <div class="d-flex justify-content-center">
+        <form method="post" action="{{ url_for('account_activate') }}" class="d-flex gap-2" style="max-width:420px;width:100%">
+          <input name="license_key" class="form-control" placeholder="PTM-XXXX-XXXX-XXXX-XXXX" required>
+          <button class="btn btn-primary px-4" type="submit"><i class="bi bi-key me-1"></i>Activate</button>
+        </form>
+      </div>
     </div>
   </div>
 

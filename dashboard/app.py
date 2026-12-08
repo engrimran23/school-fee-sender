@@ -958,15 +958,42 @@ def install_page():
 def license_page():
     from datetime import date, timedelta
     lc = license_info()
+    # Also fetch the online account status (new license system)
+    online = _cached_account_status() or {}
     PLAN_DAYS = {'monthly': 30, 'yearly': 365, 'trial': 7}
-    total_days = PLAN_DAYS.get(lc.get('plan_type', ''), 30)
+    # If no local license, derive display values from the online status
+    if lc['status'] in ('not_found', 'invalid') and online.get('licensed'):
+        expiry_str = (online.get('license_expiry') or '')[:10]
+        try:
+            expiry_date = date.fromisoformat(expiry_str)
+            days_left   = (expiry_date - date.today()).days
+        except Exception:
+            expiry_date = None
+            days_left   = 0
+        lc = {
+            'status':        'active',
+            'plan_type':     'yearly',
+            'expiry_date':   expiry_str,
+            'days_left':     max(0, days_left),
+            'school_name':   online.get('school_name', ''),
+            'license_key':   '',
+            'admin_phone':   online.get('email', ''),
+            'support_phone': '', 'support_email': '', 'bank_name': '',
+            'account_number': '', 'account_title': '', 'iban': '',
+            'branch': '', 'monthly_price': '', 'yearly_price': '',
+            'payment_history': [],
+        }
+    total_days = PLAN_DAYS.get(lc.get('plan_type', ''), 365)
     days_left  = lc.get('days_left') or 0
     if days_left < 0:
         days_left = 0
     days_used  = max(0, total_days - days_left)
     progress   = round((days_used / total_days) * 100) if total_days else 0
+    # Pass trial info for schools not yet licensed
+    trial_remaining = online.get('trial_remaining', 0)
     return render_template('license.html', lc=lc, total_days=total_days,
-                           days_used=days_used, progress=progress)
+                           days_used=days_used, progress=progress,
+                           online=online, trial_remaining=trial_remaining)
 
 
 # ─── Favicon & static assets ─────────────────────────────────────────────────
