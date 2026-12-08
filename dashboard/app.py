@@ -1448,7 +1448,7 @@ def student_send_challan(sid):
         return redirect(url_for('students'))
     if lc['status'] in ('expired', 'invalid', 'not_found'):
         flash('License expired or invalid. Renew to continue.', 'danger')
-        return redirect(url_for('license'))
+        return redirect(url_for('license_page'))
     conn = get_db()
     row = conn.execute("""
         SELECT s.id, s.name, s.class_name, s.roll_number, s.parent_phone,
