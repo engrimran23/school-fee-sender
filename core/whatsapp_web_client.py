@@ -651,8 +651,9 @@ class WhatsAppWebClient:
                     ActionChains(self.driver).send_keys(Keys.ENTER).perform()
                     whatsapp_logger.info("Enter key pressed to send file")
 
-                # Wait for send to complete (optimized)
-                time.sleep(0.5)
+                # Wait for WhatsApp to upload and send the file.
+                # 0.5s was too short — PDF needs time to upload to WA servers.
+                time.sleep(5)
 
                 send_success = True
                 whatsapp_logger.info("Waiting for PDF to send...")
@@ -672,24 +673,25 @@ class WhatsAppWebClient:
 
                 # Check 1: Look for the sent message with delivery status (checkmarks)
                 try:
-                    # Wait for message to appear in chat with delivery status
-                    time.sleep(0.5)  # Give time for message to appear
+                    # Give WhatsApp more time to show the sent indicator
+                    time.sleep(3)
 
-                    # Look for message status indicators (pending clock, single tick, double tick)
                     status_selectors = [
-                        "//span[@data-icon='msg-time']",  # Message timestamp
-                        "//span[@data-icon='msg-check']",  # Single checkmark
-                        "//span[@data-icon='msg-dblcheck']",  # Double checkmark
-                        "//span[@data-icon='status-check']",  # Status check
-                        "//span[contains(@aria-label, 'Pending')]",  # Pending status
-                        "//span[@data-testid='msg-check']",  # Test ID for check
+                        "//span[@data-icon='msg-time']",
+                        "//span[@data-icon='msg-check']",
+                        "//span[@data-icon='msg-dblcheck']",
+                        "//span[@data-icon='status-check']",
+                        "//span[contains(@aria-label, 'Pending')]",
+                        "//span[@data-testid='msg-check']",
+                        "//span[@data-testid='msg-dblcheck']",
+                        "//div[contains(@class,'message-out')]//span[@data-icon]",
                     ]
 
                     for selector in status_selectors:
                         try:
                             status_element = self.driver.find_element(By.XPATH, selector)
                             if status_element:
-                                whatsapp_logger.info(f"Verification 1: Found message status indicator with selector: {selector}")
+                                whatsapp_logger.info(f"Verification 1: Found message status indicator: {selector}")
                                 delivery_confirmed = True
                                 verification_success = True
                                 break
