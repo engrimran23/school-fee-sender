@@ -3,7 +3,11 @@
 {% block content %}
 <h4 class="page-title"><i class="bi bi-patch-check me-2"></i>License Details</h4>
 
-{% if lc.status == 'active' %}
+{% set _licensed = (lc.status == 'active') or (online and online.licensed) %}
+{% set _expired  = (lc.status == 'expired') or (online and not online.allowed and not online.trial_remaining) %}
+
+{% if _licensed %}
+  {% set _days = lc.days_left if lc.days_left is not none else (online.license_expiry[:10] if online and online.license_expiry else '') %}
   {% if lc.days_left is not none and lc.days_left <= 7 %}
     {% set badge_bg = '#78350f' %}{% set badge_color = '#fef3c7' %}
     {% set badge_icon = 'bi-exclamation-triangle-fill' %}{% set badge_label = 'EXPIRING SOON' %}
@@ -11,12 +15,15 @@
     {% set badge_bg = '#064e3b' %}{% set badge_color = '#6ee7b7' %}
     {% set badge_icon = 'bi-patch-check-fill' %}{% set badge_label = 'ACTIVE' %}
   {% endif %}
-{% elif lc.status == 'expired' %}
-  {% set badge_bg = '#7f1d1d' %}{% set badge_color = '#fca5a5' %}
-  {% set badge_icon = 'bi-x-octagon-fill' %}{% set badge_label = 'EXPIRED' %}
 {% elif lc.status == 'suspended' %}
   {% set badge_bg = '#4c1d95' %}{% set badge_color = '#c4b5fd' %}
   {% set badge_icon = 'bi-slash-circle-fill' %}{% set badge_label = 'SUSPENDED' %}
+{% elif _expired %}
+  {% set badge_bg = '#7f1d1d' %}{% set badge_color = '#fca5a5' %}
+  {% set badge_icon = 'bi-x-octagon-fill' %}{% set badge_label = 'EXPIRED' %}
+{% elif online and online.trial_remaining %}
+  {% set badge_bg = '#0e7490' %}{% set badge_color = '#cffafe' %}
+  {% set badge_icon = 'bi-hourglass-split' %}{% set badge_label = 'TRIAL' %}
 {% else %}
   {% set badge_bg = '#374151' %}{% set badge_color = '#d1d5db' %}
   {% set badge_icon = 'bi-question-circle-fill' %}{% set badge_label = 'NOT FOUND' %}
@@ -40,18 +47,22 @@
               {{ badge_label }}
             </span>
           </div>
-          {% if lc.status == 'active' and lc.days_left is not none %}
-            {% if lc.days_left <= 7 %}
-            <p class="text-muted mb-0">Expires in <strong>{{ lc.days_left }} day{% if lc.days_left != 1 %}s{% endif %}</strong> on <strong>{{ lc.expiry_date }}</strong>.</p>
+          {% if _licensed %}
+            {% set _expiry = lc.expiry_date if lc.expiry_date and lc.expiry_date != '-' else (online.license_expiry[:10] if online and online.license_expiry else '') %}
+            {% set _days_left = lc.days_left if lc.days_left is not none else 365 %}
+            {% if _days_left <= 7 %}
+            <p class="text-muted mb-0">Expires in <strong>{{ _days_left }} day{% if _days_left != 1 %}s{% endif %}</strong> on <strong>{{ _expiry }}</strong>.</p>
             {% else %}
-            <p class="text-muted mb-0"><strong>{{ lc.days_left }} day{% if lc.days_left != 1 %}s{% endif %}</strong> remaining — expires <strong>{{ lc.expiry_date }}</strong>.</p>
+            <p class="text-muted mb-0"><strong>{{ _days_left }} day{% if _days_left != 1 %}s{% endif %}</strong> remaining — expires <strong>{{ _expiry }}</strong>.</p>
             {% endif %}
-          {% elif lc.status == 'expired' %}
-          <p class="text-danger mb-0">Expired on <strong>{{ lc.expiry_date }}</strong>. Sending is disabled.</p>
           {% elif lc.status == 'suspended' %}
           <p class="text-muted mb-0">Suspended by administrator.</p>
+          {% elif _expired %}
+          <p class="text-danger mb-0">License expired. Contact support to renew.</p>
+          {% elif online and online.trial_remaining %}
+          <p class="text-muted mb-0"><strong>{{ online.trial_remaining }}</strong> free send(s) remaining on trial.</p>
           {% else %}
-          <p class="text-muted mb-0">No <code>license.lic</code> found.</p>
+          <p class="text-muted mb-0">No active license. Enter your key below.</p>
           {% endif %}
         </div>
         {% if lc.support_phone %}
@@ -64,7 +75,7 @@
     </div>
   </div>
 
-  {% if lc.status not in ('not_found', 'invalid') %}
+  {% if _licensed or lc.status not in ('not_found', 'invalid') %}
 
   <!-- ── License details ────────────────────────────────────────────────── -->
   <div class="col-md-7">
