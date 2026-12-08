@@ -124,6 +124,31 @@ def _invalidate_license_cache():
         _license_cache['ts'] = 0.0
 
 
+def _is_license_allowed():
+    """Return True if the school may send right now.
+
+    Checks the new online account system first (license server), then falls
+    back to the old local license.lic. Cloud deployments only have the online
+    system; local USB installs only have the .lic file.
+    """
+    # Online system (new) — fast cached check
+    online = _cached_account_status()
+    if online and online.get('allowed'):
+        return True
+    # Local file system (legacy USB installs)
+    lc = _cached_license_info()
+    return lc.get('status') == 'active'
+
+
+def _is_license_suspended():
+    """Return True if the license is explicitly suspended (blocks sending)."""
+    online = _cached_account_status()
+    if online and online.get('reason') == 'suspended':
+        return True
+    lc = _cached_license_info()
+    return lc.get('status') == 'suspended'
+
+
 @app.context_processor
 def inject_license():
     return {'license': _cached_license_info()}
@@ -1469,12 +1494,11 @@ def student_add_fee(sid):
 @app.route('/students/<int:sid>/send-challan', methods=['GET', 'POST'])
 def student_send_challan(sid):
     """Preview then send challan to a single student."""
-    lc = license_info()
-    if lc['status'] == 'suspended':
-        flash('License SUSPENDED. Contact support: +923455651152', 'danger')
+    if _is_license_suspended():
+        flash('License SUSPENDED. Contact support.', 'danger')
         return redirect(url_for('students'))
-    if lc['status'] in ('expired', 'invalid', 'not_found'):
-        flash('License expired or invalid. Renew to continue.', 'danger')
+    if not _is_license_allowed():
+        flash('License expired or not active. Renew to continue sending.', 'danger')
         return redirect(url_for('license_page'))
     conn = get_db()
     row = conn.execute("""
