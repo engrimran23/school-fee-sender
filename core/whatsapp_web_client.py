@@ -15,14 +15,24 @@ from config.settings import settings
 # Set DEBUG_SCREENSHOTS=true in .env to save WhatsApp debug screenshots
 
 def _find_chrome_binary():
-    """Auto-detect Chrome installation across common Windows paths."""
-    candidates = [
-        r'C:\Program Files\Google\Chrome\Application\chrome.exe',
-        r'C:\Program Files (x86)\Google\Chrome\Application\chrome.exe',
-        os.path.join(os.environ.get('LOCALAPPDATA', ''), r'Google\Chrome\Application\chrome.exe'),
-        os.path.join(os.environ.get('PROGRAMFILES', ''), r'Google\Chrome\Application\chrome.exe'),
-        os.path.join(os.environ.get('PROGRAMFILES(X86)', r'C:\Program Files (x86)'), r'Google\Chrome\Application\chrome.exe'),
-    ]
+    """Auto-detect Chrome installation across Windows and Linux paths."""
+    import sys
+    if sys.platform == 'win32':
+        candidates = [
+            r'C:\Program Files\Google\Chrome\Application\chrome.exe',
+            r'C:\Program Files (x86)\Google\Chrome\Application\chrome.exe',
+            os.path.join(os.environ.get('LOCALAPPDATA', ''), r'Google\Chrome\Application\chrome.exe'),
+            os.path.join(os.environ.get('PROGRAMFILES', ''), r'Google\Chrome\Application\chrome.exe'),
+            os.path.join(os.environ.get('PROGRAMFILES(X86)', r'C:\Program Files (x86)'), r'Google\Chrome\Application\chrome.exe'),
+        ]
+    else:
+        candidates = [
+            '/usr/bin/google-chrome',
+            '/usr/bin/google-chrome-stable',
+            '/usr/bin/chromium-browser',
+            '/usr/bin/chromium',
+            '/snap/bin/chromium',
+        ]
     for path in candidates:
         if path and os.path.exists(path):
             return path
@@ -30,36 +40,42 @@ def _find_chrome_binary():
 
 
 def _kill_stale_chrome(session_dir=None):
-    """Terminate orphaned chromedriver.exe and any chrome.exe holding our
-    session profile. Stray processes from an unclean shutdown keep a lock on
-    the --user-data-dir (causing "Chrome instance exited" on the next launch)
-    and on the driver cache (causing "Access is denied" during recovery)."""
-    import subprocess
-    try:
-        # chromedriver.exe is only ever spawned by Selenium — safe to kill all.
-        subprocess.run(
-            ['taskkill', '/F', '/IM', 'chromedriver.exe'],
-            capture_output=True, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0)
-        )
-    except Exception as e:
-        whatsapp_logger.warning(f"Could not kill chromedriver.exe: {e}")
-
-    # Only kill chrome.exe windows tied to OUR session dir — never the user's
-    # normal browsing. Match on the profile folder name in the command line.
-    if session_dir:
-        token = os.path.basename(session_dir.rstrip('\\/')) or 'whatsapp_session'
-        ps = (
-            "Get-CimInstance Win32_Process -Filter \"Name='chrome.exe'\" | "
-            "Where-Object {{ $_.CommandLine -like '*{0}*' }} | "
-            "ForEach-Object {{ Stop-Process -Id $_.ProcessId -Force }}".format(token)
-        )
+    """Terminate orphaned chromedriver and chrome processes holding our session profile."""
+    import subprocess, sys
+    if sys.platform == 'win32':
         try:
             subprocess.run(
-                ['powershell', '-NoProfile', '-Command', ps],
+                ['taskkill', '/F', '/IM', 'chromedriver.exe'],
                 capture_output=True, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0)
             )
         except Exception as e:
-            whatsapp_logger.warning(f"Could not kill session chrome.exe: {e}")
+            whatsapp_logger.warning(f"Could not kill chromedriver.exe: {e}")
+
+        if session_dir:
+            token = os.path.basename(session_dir.rstrip('\\/')) or 'whatsapp_session'
+            ps = (
+                "Get-CimInstance Win32_Process -Filter \"Name='chrome.exe'\" | "
+                "Where-Object {{ $_.CommandLine -like '*{0}*' }} | "
+                "ForEach-Object {{ Stop-Process -Id $_.ProcessId -Force }}".format(token)
+            )
+            try:
+                subprocess.run(
+                    ['powershell', '-NoProfile', '-Command', ps],
+                    capture_output=True, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0)
+                )
+            except Exception as e:
+                whatsapp_logger.warning(f"Could not kill session chrome.exe: {e}")
+    else:
+        try:
+            subprocess.run(['pkill', '-f', 'chromedriver'], capture_output=True)
+        except Exception as e:
+            whatsapp_logger.warning(f"Could not kill chromedriver: {e}")
+        if session_dir:
+            token = os.path.basename(session_dir.rstrip('/')) or 'whatsapp_session'
+            try:
+                subprocess.run(['pkill', '-f', f'chrome.*{token}'], capture_output=True)
+            except Exception as e:
+                whatsapp_logger.warning(f"Could not kill session chrome: {e}")
 
 
 _DEBUG_SCREENSHOTS = os.getenv('DEBUG_SCREENSHOTS', 'false').lower() == 'true'
@@ -134,8 +150,11 @@ class WhatsAppWebClient:
             chrome_options.add_experimental_option("excludeSwitches", ["enable-automation", "enable-logging"])
             chrome_options.add_experimental_option('useAutomationExtension', False)
 
-            # Add user agent
-            chrome_options.add_argument("user-agent=Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36")
+            import sys as _sys
+            if _sys.platform == 'win32':
+                chrome_options.add_argument("user-agent=Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36")
+            else:
+                chrome_options.add_argument("user-agent=Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36")
 
             service = Service(ChromeDriverManager().install())
 
@@ -178,18 +197,15 @@ class WhatsAppWebClient:
                 else:
                     raise
 
-            # Keep Chrome out of the way when running in background (sending/
-            # reminders). The off-screen --window-position arg alone is not
-            # reliable — Windows often clamps the window back onto the visible
-            # monitor, so the fee-slip send flashes a Chrome window. Minimising
-            # after launch reliably keeps it off the foreground.
-            if not self.visible:
+            import sys as _sys2
+            if not self.visible and _sys2.platform == 'win32':
                 try:
                     self.driver.minimize_window()
                 except Exception as e:
                     whatsapp_logger.warning(f"Could not minimize Chrome window: {e}")
 
             whatsapp_logger.info("Chrome driver initialized successfully")
+            self._start_keep_alive()
             return True
 
         except Exception as e:
@@ -258,6 +274,11 @@ class WhatsAppWebClient:
                 'error': 'Not logged in to WhatsApp Web',
                 'phone_number': phone_number
             }
+
+        try:
+            self._ensure_session_active()
+        except RuntimeError as e:
+            return {'success': False, 'error': str(e), 'phone_number': phone_number}
 
         try:
             # Clean phone number (remove + for WhatsApp Web URL)
@@ -420,6 +441,11 @@ class WhatsAppWebClient:
                 'error': 'Not logged in to WhatsApp Web',
                 'phone_number': phone_number
             }
+
+        try:
+            self._ensure_session_active()
+        except RuntimeError as e:
+            return {'success': False, 'error': str(e), 'phone_number': phone_number}
 
         try:
             # Convert to absolute path if relative
@@ -761,14 +787,83 @@ class WhatsAppWebClient:
                 'phone_number': phone_number
             }
 
+    def _is_chat_visible(self):
+        """Return True if WhatsApp Web is showing the chat UI (not QR/loading screen)."""
+        try:
+            self.driver.find_element(By.CSS_SELECTOR, "div[aria-label='Chat list']")
+            return True
+        except Exception:
+            return False
+
+    def _ensure_session_active(self):
+        """Verify WhatsApp Web shows the chat. If session expired, try to restore from cookies.
+        Raises RuntimeError with a user-friendly message if session truly expired."""
+        if not self.driver:
+            raise RuntimeError("WhatsApp browser not initialized")
+
+        if self._is_chat_visible():
+            self.is_logged_in = True
+            return
+
+        # Session may have silently expired — reload page, cookies may still be valid
+        whatsapp_logger.warning("Chat not visible — attempting session restore from cookies...")
+        self.driver.get("https://web.whatsapp.com")
+        try:
+            WebDriverWait(self.driver, 25).until(
+                EC.presence_of_element_located((By.CSS_SELECTOR, "div[aria-label='Chat list']"))
+            )
+            self.is_logged_in = True
+            whatsapp_logger.info("Session restored from saved cookies successfully")
+            return
+        except Exception:
+            pass
+
+        # Truly expired — need QR scan
+        self.is_logged_in = False
+        raise RuntimeError(
+            "WhatsApp session expired — please go to Admin panel and click "
+            "'Reconnect (Show QR)' to scan the QR code again"
+        )
+
+    def _start_keep_alive(self):
+        """Start a background thread that checks the WA session every 20 minutes.
+        Prevents silent session expiry between sends by reloading the page proactively."""
+        import threading
+
+        def _loop():
+            while True:
+                time.sleep(20 * 60)  # 20 minutes
+                try:
+                    if not self.driver:
+                        break
+                    if self._is_chat_visible():
+                        whatsapp_logger.info("Keep-alive: WhatsApp session healthy")
+                    else:
+                        whatsapp_logger.warning("Keep-alive: session not visible, reloading...")
+                        self.driver.get("https://web.whatsapp.com")
+                        time.sleep(6)
+                        if self._is_chat_visible():
+                            self.is_logged_in = True
+                            whatsapp_logger.info("Keep-alive: session restored via reload")
+                        else:
+                            self.is_logged_in = False
+                            whatsapp_logger.error(
+                                "Keep-alive: session expired and could not be restored — "
+                                "QR scan required from Admin panel"
+                            )
+                except Exception as e:
+                    whatsapp_logger.warning(f"Keep-alive check error: {e}")
+
+        t = threading.Thread(target=_loop, daemon=True, name="wa-keepalive")
+        t.start()
+        whatsapp_logger.info("WhatsApp keep-alive thread started (every 20 min)")
+
     def check_session_valid(self):
-        """Check if the current session is still valid"""
+        """Check if the current WhatsApp session is active (chat visible, not QR)."""
         try:
             if not self.driver:
                 return False
-            # Try to get current URL - if this fails, session is invalid
-            current_url = self.driver.current_url
-            return True
+            return self._is_chat_visible()
         except Exception as e:
             whatsapp_logger.warning(f"Session validation failed: {e}")
             return False
