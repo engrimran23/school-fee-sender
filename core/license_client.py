@@ -54,13 +54,19 @@ def _load_json(path):
         return None
 
 
-def save_token(token):
-    _save_json(_TOKEN_FILE, {"token": token})
+def save_token(token, email="", school_name=""):
+    _save_json(_TOKEN_FILE, {"token": token, "email": email, "school_name": school_name})
 
 
 def get_token():
     data = _load_json(_TOKEN_FILE)
     return data.get("token") if data else None
+
+
+def get_saved_profile():
+    """Return {email, school_name} saved at login/register time."""
+    data = _load_json(_TOKEN_FILE) or {}
+    return {"email": data.get("email", ""), "school_name": data.get("school_name", "")}
 
 
 def logout():
@@ -136,7 +142,7 @@ def register(email, password, school_name=""):
     status = _read_signed(resp)
     if status is None:
         raise LicenseError("Server answer failed security check (fake server?).")
-    save_token(resp.get("token"))
+    save_token(resp.get("token"), email=email, school_name=school_name)
     _cache_status(status)
     return status
 
@@ -148,7 +154,10 @@ def login(email, password):
     status = _read_signed(resp)
     if status is None:
         raise LicenseError("Server answer failed security check (fake server?).")
-    save_token(resp.get("token"))
+    # Preserve school_name from previous save if not returned by server
+    prev = get_saved_profile()
+    save_token(resp.get("token"), email=email,
+               school_name=prev.get("school_name", ""))
     _cache_status(status)
     return status
 

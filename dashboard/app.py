@@ -1077,14 +1077,15 @@ def license_page():
         except Exception:
             expiry_date = None
             days_left   = 0
+        profile = license_client.get_saved_profile()
         lc = {
             'status':        'active',
             'plan_type':     'yearly',
             'expiry_date':   expiry_str,
             'days_left':     max(0, days_left),
-            'school_name':   online.get('school_name', ''),
-            'license_key':   '',
-            'admin_phone':   online.get('email', ''),
+            'school_name':   profile.get('school_name') or online.get('email', ''),
+            'license_key':   'Online License',
+            'admin_phone':   profile.get('email') or online.get('email', ''),
             'support_phone': '', 'support_email': '', 'bank_name': '',
             'account_number': '', 'account_title': '', 'iban': '',
             'branch': '', 'monthly_price': '', 'yearly_price': '',

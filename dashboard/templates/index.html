@@ -100,88 +100,80 @@
   <div class="card-body">
     <div class="d-flex gap-2 mb-3">
       <button class="btn btn-success" id="btnReconnect" onclick="startReconnect()">
-        <i class="bi bi-whatsapp me-1"></i>Reconnect (Show QR)
+        <i class="bi bi-whatsapp me-1"></i>Connect WhatsApp
       </button>
-      <form method="POST" action="{{ url_for('admin_whatsapp_disconnect') }}" class="d-inline">
-        <button class="btn btn-outline-danger" type="submit"
-                onclick="return confirm('Disconnect WhatsApp? Sending will stop until reconnected.')">
-          <i class="bi bi-x-circle me-1"></i>Disconnect
-        </button>
-      </form>
+      <a href="{{ url_for('whatsapp_page') }}" class="btn btn-outline-secondary">
+        <i class="bi bi-box-arrow-up-right me-1"></i>Open WhatsApp Page
+      </a>
     </div>
 
-    <div id="waMessage" class="text-muted small mb-3">Fetching WhatsApp status…</div>
+    <div id="waMessage" class="text-muted small mb-3">Checking status…</div>
 
-    <!-- Live QR screenshot (shown while reconnecting) -->
     <div id="qrContainer" style="display:none;">
       <div class="fw-semibold mb-2">
-        <i class="bi bi-qr-code me-1"></i>Live QR Code
-        <span class="badge bg-warning text-dark ms-2">Auto-refreshing every 3 s</span>
+        <i class="bi bi-qr-code me-1"></i>Scan this QR code with your phone
+        <span class="badge bg-warning text-dark ms-2">Auto-refreshing every 3s</span>
       </div>
       <div class="border rounded overflow-hidden" style="max-width:420px;">
         <img id="qrImage" src="" style="width:100%;display:block;" alt="WhatsApp QR Code">
       </div>
       <div class="text-muted small mt-2">
-        <i class="bi bi-info-circle me-1"></i>
-        On your phone: WhatsApp → Settings → Linked Devices → Link a Device → scan this QR
+        WhatsApp → Settings → Linked Devices → Link a Device → scan above
       </div>
     </div>
 
     <div id="successBox" class="alert alert-success d-none">
       <i class="bi bi-check-circle-fill me-2"></i>
-      <strong>WhatsApp Connected!</strong> Challans can now be sent normally.
+      <strong>WhatsApp Connected!</strong> Fee challans will be sent from your linked number.
     </div>
   </div>
 </div>
 
 <script>
 (function () {
-  const badge      = document.getElementById('waStatusBadge');
-  const msgEl      = document.getElementById('waMessage');
-  const qrContainer= document.getElementById('qrContainer');
-  const qrImage    = document.getElementById('qrImage');
-  const successBox = document.getElementById('successBox');
+  const badge        = document.getElementById('waStatusBadge');
+  const msgEl        = document.getElementById('waMessage');
+  const qrContainer  = document.getElementById('qrContainer');
+  const qrImage      = document.getElementById('qrImage');
+  const successBox   = document.getElementById('successBox');
   const btnReconnect = document.getElementById('btnReconnect');
-  let   pollTimer  = null;
+  let   pollTimer    = null;
 
   function applyStatus(data) {
-    const s = data.status || 'idle';
+    const s   = data.status || 'idle';
     const msg = data.message || '';
-
-    msgEl.textContent = msg || 'WhatsApp status will appear here.';
+    msgEl.textContent = msg || 'Click "Connect WhatsApp" to link your number.';
 
     if (s === 'connected') {
       badge.className = 'badge bg-success';
-      badge.textContent = 'Connected';
+      badge.textContent = 'Connected ✓';
       qrContainer.style.display = 'none';
       successBox.classList.remove('d-none');
       btnReconnect.disabled = false;
       stopPoll();
     } else if (s === 'qr_waiting' || s === 'starting') {
       badge.className = 'badge bg-warning text-dark';
-      badge.textContent = s === 'starting' ? 'Starting…' : 'Awaiting QR Scan';
+      badge.textContent = 'Awaiting QR Scan…';
       qrContainer.style.display = 'block';
       successBox.classList.add('d-none');
-      if (data.screenshot) {
-        qrImage.src = 'data:image/png;base64,' + data.screenshot;
-      }
+      if (data.screenshot) qrImage.src = 'data:image/png;base64,' + data.screenshot;
       btnReconnect.disabled = true;
-    } else if (s === 'idle') {
-      badge.className = 'badge bg-secondary';
-      badge.textContent = 'Idle / Not Connected';
-      qrContainer.style.display = 'none';
-      btnReconnect.disabled = false;
-    } else if (s === 'timeout' || s === 'error') {
+    } else if (s === 'error' || s === 'timeout') {
       badge.className = 'badge bg-danger';
-      badge.textContent = s === 'timeout' ? 'Timed Out' : 'Error';
+      badge.textContent = 'Failed';
       qrContainer.style.display = 'none';
       btnReconnect.disabled = false;
       stopPoll();
+    } else {
+      badge.className = 'badge bg-secondary';
+      badge.textContent = 'Not Connected';
+      qrContainer.style.display = 'none';
+      btnReconnect.disabled = false;
     }
   }
 
   function poll() {
-    fetch('/api/admin/whatsapp-status')
+    fetch('/api/whatsapp/status')
       .then(r => r.json())
       .then(applyStatus)
       .catch(() => {});
@@ -200,21 +192,20 @@
   window.startReconnect = function () {
     successBox.classList.add('d-none');
     qrContainer.style.display = 'none';
-    msgEl.textContent = 'Starting Chrome…';
+    msgEl.textContent = 'Opening WhatsApp Web…';
     badge.className = 'badge bg-warning text-dark';
-    badge.textContent = 'Starting…';
+    badge.textContent = 'Connecting…';
     btnReconnect.disabled = true;
 
-    fetch('/admin/whatsapp-reconnect', { method: 'POST' })
+    fetch('/whatsapp/connect', { method: 'POST' })
       .then(r => r.json())
       .then(() => startPoll())
       .catch(() => {
-        msgEl.textContent = 'Failed to start reconnect. Check the server.';
+        msgEl.textContent = 'Failed to start. Try again.';
         btnReconnect.disabled = false;
       });
   };
 
-  // Initial status check on page load
   poll();
 })();
 </script>
