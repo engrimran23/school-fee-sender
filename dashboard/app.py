@@ -353,89 +353,74 @@ def _reminder_loop():
                 all_dbs.append(legacy)
 
             for _db_path in all_dbs:
-              try:
-                conn = _sq.connect(_db_path)
-                today = date.today()
-                in3   = today + timedelta(days=3)
-
-            # Fetch unpaid fee records with student phone
-            rows = conn.execute("""
-                SELECT f.id, f.student_id, f.outstanding_balance, f.due_date,
-                       s.name, s.class_name, s.parent_phone
-                FROM fee_records f
-                JOIN students s ON s.id = f.student_id
-                WHERE f.status != 'paid' AND f.outstanding_balance > 0
-            """).fetchall()
-
-            # Already sent reminders
-            sent = set(conn.execute(
-                "SELECT fee_record_id || '|' || reminder_type FROM reminder_logs WHERE status='sent'"
-            ).fetchall())
-            sent = {r[0] for r in sent}
-            conn.close()
-
-            client = None  # shared singleton, fetched lazily via get_wa_client()
-
-            for (fid, sid, balance, due_str, sname, sclass, phone) in rows:
-                if not due_str:
-                    continue
                 try:
-                    due = date.fromisoformat(due_str[:10])
+                    conn = _sq.connect(_db_path)
+                    today = date.today()
+
+                    rows = conn.execute("""
+                        SELECT f.id, f.student_id, f.outstanding_balance, f.due_date,
+                               s.name, s.class_name, s.parent_phone
+                        FROM fee_records f
+                        JOIN students s ON s.id = f.student_id
+                        WHERE f.status != 'paid' AND f.outstanding_balance > 0
+                    """).fetchall()
+
+                    sent_raw = conn.execute(
+                        "SELECT fee_record_id || '|' || reminder_type FROM reminder_logs WHERE status='sent'"
+                    ).fetchall()
+                    sent = {r[0] for r in sent_raw}
+                    conn.close()
+
+                    client = None
+
+                    for (fid, sid, balance, due_str, sname, sclass, phone) in rows:
+                        if not due_str:
+                            continue
+                        try:
+                            due = date.fromisoformat(due_str[:10])
+                        except Exception:
+                            continue
+                        days_left = (due - today).days
+
+                        to_send = []
+                        if days_left == 3 and settings_r.get('3day', {}).get('enabled') and f"{fid}|3day" not in sent:
+                            to_send.append(('3day', settings_r['3day']['message']))
+                        if days_left == 0 and settings_r.get('due', {}).get('enabled') and f"{fid}|due" not in sent:
+                            to_send.append(('due', settings_r['due']['message']))
+                        if days_left < 0 and settings_r.get('overdue', {}).get('enabled') and f"{fid}|overdue" not in sent:
+                            to_send.append(('overdue', settings_r['overdue']['message']))
+
+                        for (rtype, template) in to_send:
+                            msg = template.format(
+                                student_name=sname,
+                                **{'class': sclass},
+                                due_date=due.strftime('%d-%b-%Y'),
+                                amount=f"{balance:,.0f}",
+                            )
+                            send_status = 'failed'
+                            try:
+                                if client is None:
+                                    client = get_wa_client()
+                                result = client.retry_with_backoff(phone, message=msg)
+                                send_status = 'sent' if result.get('success') else 'failed'
+                            except Exception:
+                                send_status = 'failed'
+
+                            try:
+                                conn2 = _sq.connect(_db_path)
+                                conn2.execute(
+                                    "INSERT OR IGNORE INTO reminder_logs "
+                                    "(student_id, fee_record_id, reminder_type, phone_number, status, sent_at) "
+                                    "VALUES (?,?,?,?,?,?)",
+                                    (sid, fid, rtype, phone, send_status, datetime.now().isoformat())
+                                )
+                                conn2.commit()
+                                conn2.close()
+                            except Exception:
+                                pass
+
                 except Exception:
-                    continue
-                days_left = (due - today).days
-
-                to_send = []
-                if days_left == 3 and settings_r.get('3day', {}).get('enabled') and f"{fid}|3day" not in sent:
-                    to_send.append(('3day', settings_r['3day']['message']))
-                if days_left == 0 and settings_r.get('due', {}).get('enabled') and f"{fid}|due" not in sent:
-                    to_send.append(('due', settings_r['due']['message']))
-                if days_left < 0 and settings_r.get('overdue', {}).get('enabled') and f"{fid}|overdue" not in sent:
-                    to_send.append(('overdue', settings_r['overdue']['message']))
-
-                for (rtype, template) in to_send:
-                    msg = template.format(
-                        student_name=sname,
-                        **{'class': sclass},
-                        due_date=due.strftime('%d-%b-%Y'),
-                        amount=f"{balance:,.0f}",
-                    )
-                    status = 'failed'
-                    try:
-                        if client is None:
-                            # Reuse the app-wide shared Chrome/WhatsApp session
-                            # instead of spawning a second client on the same
-                            # profile dir — two clients on one profile caused the
-                            # lock conflicts that broke both reminders and the
-                            # admin reconnect.
-                            client = get_wa_client()
-                        # retry_with_backoff validates the session before each
-                        # send and auto-recovers (re-launch Chrome + restore the
-                        # saved session) if the browser was closed/crashed
-                        # mid-batch — so one dead browser no longer fails every
-                        # remaining parent in the run.
-                        result = client.retry_with_backoff(phone, message=msg)
-                        status = 'sent' if result.get('success') else 'failed'
-                    except Exception:
-                        status = 'failed'
-
-                    # Log to DB
-                    try:
-                        conn2 = _sq.connect(_db_path)
-                        conn2.execute(
-                            "INSERT OR IGNORE INTO reminder_logs (student_id, fee_record_id, reminder_type, phone_number, status, sent_at) VALUES (?,?,?,?,?,?)",
-                            (sid, fid, rtype, phone, status, datetime.now().isoformat())
-                        )
-                        conn2.commit()
-                        conn2.close()
-                    except Exception:
-                        pass
-
-              except Exception:
-                pass
-              finally:
-                try: conn.close()
-                except Exception: pass
+                    pass
 
         except Exception:
             pass
