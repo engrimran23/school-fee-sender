@@ -936,7 +936,7 @@ def _get_school_db_path(email: str):
     return str(db_dir / 'school_fees.db')
 
 def _ensure_school_db(db_path: str):
-    """Initialise schema for a new school DB (idempotent, runs once per path)."""
+    """Initialise schema for a new school DB and run additive migrations (idempotent)."""
     with _school_db_lock:
         if db_path in _school_db_initialized:
             return
@@ -947,7 +947,22 @@ def _ensure_school_db(db_path: str):
                                    connect_args={'check_same_thread': False})
             Base.metadata.create_all(engine)
             engine.dispose()
-        except Exception as e:
+        except Exception:
+            pass
+        # Additive migrations for columns added after initial release
+        try:
+            _c = sqlite3.connect(db_path)
+            for _sql in [
+                "ALTER TABLE fee_records ADD COLUMN challan_ref VARCHAR(30) DEFAULT ''",
+                "ALTER TABLE students ADD COLUMN school_email VARCHAR(200) DEFAULT ''",
+            ]:
+                try:
+                    _c.execute(_sql)
+                except sqlite3.OperationalError:
+                    pass  # column already exists
+            _c.commit()
+            _c.close()
+        except Exception:
             pass
         _school_db_initialized.add(db_path)
 

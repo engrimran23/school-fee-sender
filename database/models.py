@@ -43,6 +43,7 @@ class FeeRecord(Base):
     outstanding_balance = Column(Float, default=0.0)
     due_date = Column(DateTime, nullable=False)
     late_fee = Column(Float, default=0.0)
+    challan_ref = Column(String(30), default='')
     created_at = Column(DateTime, default=datetime.now)
 
     student = relationship('Student', back_populates='fee_records')
