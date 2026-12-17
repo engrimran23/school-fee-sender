@@ -493,8 +493,15 @@ class WhatsAppWebClient:
             whatsapp_logger.info(f"Opening chat with {phone_number} to send PDF")
             self.driver.get(url)
 
-            # Brief pause to let WhatsApp Web start rendering before attachment search
-            time.sleep(1.0)
+            # Wait for the attach button — WhatsApp Web takes 15-25s to render on this server.
+            # Single long wait exits immediately when ready; 40s timeout falls through to
+            # the attachment search loop below which will retry with its own selectors.
+            try:
+                WebDriverWait(self.driver, 40).until(
+                    EC.presence_of_element_located((By.XPATH, "//button[@aria-label='Attach']"))
+                )
+            except Exception:
+                pass
 
             # Check if number is valid
             try:
