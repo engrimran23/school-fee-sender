@@ -150,8 +150,6 @@ class WhatsAppWebClient:
             chrome_options.add_argument("--disable-background-timer-throttling")
             chrome_options.add_argument("--disable-backgrounding-occluded-windows")
             chrome_options.add_argument("--disable-renderer-backgrounding")
-            chrome_options.add_argument("--renderer-process-limit=2")
-            chrome_options.add_argument("--js-flags=--max-old-space-size=128")
 
             # Hidden by default — only show window when scanning QR code.
             if self.visible:
