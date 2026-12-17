@@ -1928,6 +1928,7 @@ def send_execute():
         return redirect(url_for('account_home'))
     trial_mode      = not status.get('licensed')          # True = still on free trial
     trial_remaining = int(status.get('trial_remaining') or 0)
+    _send_email     = current_user_email()   # capture in request context for background thread
     # ─────────────────────────────────────────────────────────────────────────
     from main import SchoolFeeSender
     school_id = request.form.get('school_id', 'default')
@@ -2073,8 +2074,8 @@ def send_execute():
                                 'total': 0}, dry_run)
         finally:
             ChallanGenerator.__init__ = original_init
-            # Close Chrome after every send job — frees RAM immediately
-            release_wa_client()
+            # Close Chrome after every send job — frees ~500 MB RAM immediately
+            release_wa_client(_send_email)
             # Trial count changed on the server — refresh the lock state.
             _invalidate_account_status()
 

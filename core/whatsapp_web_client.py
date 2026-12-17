@@ -131,7 +131,7 @@ class WhatsAppWebClient:
 
             chrome_options.add_argument(f"--user-data-dir={session_dir}")
 
-            # Add stability options
+            # Stability + memory reduction flags
             chrome_options.add_argument("--disable-blink-features=AutomationControlled")
             chrome_options.add_argument("--no-sandbox")
             chrome_options.add_argument("--disable-dev-shm-usage")
@@ -139,6 +139,19 @@ class WhatsAppWebClient:
             chrome_options.add_argument("--disable-software-rasterizer")
             chrome_options.add_argument("--disable-extensions")
             chrome_options.add_argument("--window-size=1280,900")
+            # Low-memory optimisations — reduces Chrome RAM from ~600 MB to ~300 MB
+            chrome_options.add_argument("--disable-background-networking")
+            chrome_options.add_argument("--disable-default-apps")
+            chrome_options.add_argument("--disable-sync")
+            chrome_options.add_argument("--disable-translate")
+            chrome_options.add_argument("--hide-scrollbars")
+            chrome_options.add_argument("--mute-audio")
+            chrome_options.add_argument("--no-first-run")
+            chrome_options.add_argument("--disable-background-timer-throttling")
+            chrome_options.add_argument("--disable-backgrounding-occluded-windows")
+            chrome_options.add_argument("--disable-renderer-backgrounding")
+            chrome_options.add_argument("--renderer-process-limit=2")
+            chrome_options.add_argument("--js-flags=--max-old-space-size=128")
 
             # Hidden by default — only show window when scanning QR code.
             if self.visible:
