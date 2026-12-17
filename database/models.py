@@ -10,9 +10,10 @@ class Student(Base):
     __tablename__ = 'students'
 
     id = Column(Integer, primary_key=True)
+    school_email = Column(String(200), default='', index=True)
     name = Column(String(200), nullable=False)
     class_name = Column(String(50), nullable=False)
-    roll_number = Column(String(50), unique=True, nullable=False)
+    roll_number = Column(String(50), nullable=False)
     parent_phone = Column(String(20), nullable=False)
     created_at = Column(DateTime, default=datetime.now)
     updated_at = Column(DateTime, default=datetime.now, onupdate=datetime.now)
@@ -153,6 +154,7 @@ def upgrade_db():
             ("fee_records",    "ALTER TABLE fee_records ADD COLUMN status VARCHAR(20) DEFAULT 'issued'"),
             ("fee_records",    "ALTER TABLE fee_records ADD COLUMN challan_ref VARCHAR(30) DEFAULT ''"),
             ("payment_history","ALTER TABLE payment_history ADD COLUMN fee_record_id INTEGER REFERENCES fee_records(id)"),
+            ("students",       "ALTER TABLE students ADD COLUMN school_email VARCHAR(200) DEFAULT ''"),
             ("reminder_logs",  """CREATE TABLE IF NOT EXISTS reminder_logs (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 student_id INTEGER NOT NULL REFERENCES students(id),

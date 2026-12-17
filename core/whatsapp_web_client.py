@@ -83,11 +83,12 @@ _DEBUG_SCREENSHOTS = os.getenv('DEBUG_SCREENSHOTS', 'false').lower() == 'true'
 class WhatsAppWebClient:
     """WhatsApp Web client using Selenium"""
 
-    def __init__(self, visible=False):
+    def __init__(self, visible=False, session_id=None):
         self.driver = None
         self.is_logged_in = False
-        self.visible = visible  # True = show Chrome window, False = run hidden
-        whatsapp_logger.info("Initializing WhatsApp Web client")
+        self.visible = visible
+        self._session_id = session_id  # school email — isolates Chrome profile per school
+        whatsapp_logger.info(f"Initializing WhatsApp Web client (session_id={session_id or 'shared'})")
 
     def initialize_driver(self):
         """Initialize Chrome driver with WhatsApp Web"""
@@ -97,11 +98,16 @@ class WhatsAppWebClient:
             if chrome_path:
                 chrome_options.binary_location = chrome_path
 
-            # Enable session persistence — always resolve relative to project root,
-            # not the current working directory (which changes depending on how the
-            # app is launched).
+            # Enable session persistence — always resolve relative to project root.
+            # Each school gets its own Chrome profile dir so their WhatsApp sessions
+            # are fully isolated (session_id = school email hash).
             _project_root = Path(__file__).resolve().parent.parent
-            session_dir = str(_project_root / "whatsapp_session")
+            if self._session_id:
+                import hashlib as _hl
+                _h = _hl.md5(self._session_id.lower().encode()).hexdigest()[:16]
+                session_dir = str(_project_root / "whatsapp_session" / _h)
+            else:
+                session_dir = str(_project_root / "whatsapp_session")
 
             # Kill orphaned chromedriver/chrome processes that lock the session
             # profile or driver cache (the #1 cause of "Chrome instance exited").

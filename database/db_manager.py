@@ -6,18 +6,29 @@ from utils.logger import app_logger
 class DatabaseManager:
     """Database operations manager"""
 
-    def __init__(self):
-        self.session = get_session()
+    def __init__(self, db_path=None):
+        if db_path:
+            from sqlalchemy import create_engine
+            from sqlalchemy.orm import sessionmaker
+            engine = create_engine(f'sqlite:///{db_path}', echo=False,
+                                   connect_args={'check_same_thread': False})
+            self.session = sessionmaker(bind=engine)()
+        else:
+            self.session = get_session()
 
     def close(self):
         self.session.close()
 
     # ── Student ──────────────────────────────────────────────────────────────
 
-    def create_student(self, name, class_name, roll_number, parent_phone):
-        """Create or update student record."""
+    def create_student(self, name, class_name, roll_number, parent_phone,
+                       school_email=''):
+        """Create or update student record, scoped to school_email."""
         try:
-            student = self.session.query(Student).filter_by(roll_number=roll_number).first()
+            q = self.session.query(Student).filter_by(roll_number=roll_number)
+            if school_email:
+                q = q.filter_by(school_email=school_email)
+            student = q.first()
             if student:
                 student.name = name
                 student.class_name = class_name
@@ -28,7 +39,8 @@ class DatabaseManager:
                     name=name,
                     class_name=class_name,
                     roll_number=roll_number,
-                    parent_phone=parent_phone
+                    parent_phone=parent_phone,
+                    school_email=school_email,
                 )
                 self.session.add(student)
             self.session.commit()
@@ -38,8 +50,11 @@ class DatabaseManager:
             app_logger.error(f"Error creating student: {e}")
             raise
 
-    def get_student_by_roll(self, roll_number):
-        return self.session.query(Student).filter_by(roll_number=roll_number).first()
+    def get_student_by_roll(self, roll_number, school_email=''):
+        q = self.session.query(Student).filter_by(roll_number=roll_number)
+        if school_email:
+            q = q.filter_by(school_email=school_email)
+        return q.first()
 
     # ── Fee record ───────────────────────────────────────────────────────────
 

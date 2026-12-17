@@ -7,54 +7,69 @@
   <div class="col-lg-9">
     <div class="card">
       <div class="card-header bg-white fw-semibold d-flex justify-content-between align-items-center">
-        <span><i class="bi bi-whatsapp me-2 text-success"></i>Reconnect WhatsApp</span>
+        <span><i class="bi bi-whatsapp me-2 text-success"></i>Connect Your WhatsApp</span>
         <span id="waStatusBadge" class="badge bg-secondary">Checking...</span>
       </div>
       <div class="card-body">
 
         <div class="alert alert-info small mb-3">
           <i class="bi bi-info-circle me-1"></i>
-          <strong>When do I use this?</strong> If challans stop sending or you get a
-          "WhatsApp login failed" message, your WhatsApp session has expired.
-          Click <em>Reconnect WhatsApp</em> below — a QR code will appear here and a
-          Chrome window will open on this computer. On your phone open
-          <strong>WhatsApp → Settings → Linked Devices → Link a Device</strong> and scan the QR code.
+          <strong>How it works:</strong> Click <em>Connect WhatsApp</em> below — a QR code will appear.
+          On your phone open <strong>WhatsApp → Settings → Linked Devices → Link a Device</strong>
+          and scan the code. This links <strong>your school's WhatsApp number</strong> to this dashboard.
+          You only need to do this once (or whenever your session expires).
         </div>
 
         <!-- Action buttons -->
         <div class="d-flex gap-2 mb-4">
           <button class="btn btn-success" id="btnReconnect" onclick="startReconnect()">
-            <i class="bi bi-whatsapp me-1"></i>Reconnect WhatsApp
+            <i class="bi bi-whatsapp me-1"></i>Connect WhatsApp
           </button>
-          <a href="{{ url_for('whatsapp_page') }}" class="btn btn-outline-secondary">
-            <i class="bi bi-arrow-clockwise me-1"></i>Refresh
-          </a>
+          <button class="btn btn-outline-secondary" onclick="pollStatus()">
+            <i class="bi bi-arrow-clockwise me-1"></i>Refresh Status
+          </button>
         </div>
 
         <!-- Status message -->
-        <div id="waMessage" class="text-muted small mb-3">{{ wa_status.message or 'Click "Reconnect WhatsApp" to begin.' }}</div>
+        <div id="waMessage" class="text-muted small mb-3">{{ wa_status.message or 'Click "Connect WhatsApp" to link your number.' }}</div>
 
         <!-- Live QR Screenshot -->
         <div id="qrContainer" style="display:none;">
           <div class="fw-semibold mb-2">
             <i class="bi bi-qr-code me-1"></i>Scan this QR code with your phone
-            <span class="badge bg-warning text-dark ms-2">Refreshing every 3s</span>
+            <span class="badge bg-warning text-dark ms-2">Auto-refreshing every 3s</span>
           </div>
-          <div class="border rounded overflow-hidden" style="max-width:600px;">
+          <div class="border rounded overflow-hidden" style="max-width:420px;">
             <img id="qrImage" src="" style="width:100%;display:block;" alt="WhatsApp QR Code">
           </div>
           <div class="text-muted small mt-2">
             <i class="bi bi-phone me-1"></i>
-            On your phone: WhatsApp → Settings → Linked Devices → Link a Device → scan the QR above
+            WhatsApp → Settings → Linked Devices → Link a Device → scan above
           </div>
         </div>
 
         <!-- Success state -->
         <div id="successBox" class="alert alert-success d-none">
           <i class="bi bi-check-circle-fill me-2"></i>
-          <strong>WhatsApp Connected!</strong> You can now send challans normally.
+          <strong>WhatsApp Connected!</strong> Your school's WhatsApp is now linked. Fee challans will be sent from this number.
         </div>
 
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-3">
+    <div class="card">
+      <div class="card-header bg-white fw-semibold">
+        <i class="bi bi-info-circle me-1"></i> Tips
+      </div>
+      <div class="card-body small text-muted">
+        <ul class="ps-3 mb-0">
+          <li class="mb-2">Use your school's dedicated WhatsApp number (not your personal one)</li>
+          <li class="mb-2">Keep your phone connected to the internet after scanning</li>
+          <li class="mb-2">Session stays active for weeks — only rescan if it expires</li>
+          <li>If challans stop sending, come back here and reconnect</li>
+        </ul>
       </div>
     </div>
   </div>
@@ -67,12 +82,13 @@ let pollInterval = null;
 
 function startReconnect() {
   document.getElementById('btnReconnect').disabled = true;
-  document.getElementById('waMessage').textContent = 'Opening Chrome and loading WhatsApp...';
+  document.getElementById('waMessage').textContent = 'Opening WhatsApp Web...';
   document.getElementById('waStatusBadge').className = 'badge bg-warning text-dark';
   document.getElementById('waStatusBadge').textContent = 'Connecting...';
   document.getElementById('successBox').classList.add('d-none');
+  document.getElementById('qrContainer').style.display = 'none';
 
-  fetch("{{ url_for('admin_whatsapp_reconnect') }}", { method: 'POST' })
+  fetch("{{ url_for('whatsapp_connect') }}", { method: 'POST' })
     .then(r => r.json())
     .then(() => { startPolling(); });
 }
@@ -84,7 +100,7 @@ function startPolling() {
 }
 
 function pollStatus() {
-  fetch("{{ url_for('api_whatsapp_status') }}")
+  fetch("{{ url_for('api_school_whatsapp_status') }}")
     .then(r => r.json())
     .then(data => {
       const badge   = document.getElementById('waStatusBadge');
@@ -115,11 +131,14 @@ function pollStatus() {
         clearInterval(pollInterval);
         badge.className   = 'badge bg-danger';
         badge.textContent = 'Failed';
+        msg.textContent   = data.message || 'Connection failed. Try again.';
         btn.disabled = false;
 
-      } else if (data.status === 'idle') {
+      } else {
+        // idle
         badge.className   = 'badge bg-secondary';
         badge.textContent = 'Not Connected';
+        btn.disabled = false;
       }
     });
 }

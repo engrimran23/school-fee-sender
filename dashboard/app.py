@@ -341,13 +341,22 @@ def _reminder_loop():
                 time.sleep(3600)
                 continue
 
-            db_url  = settings.DATABASE_URL.replace('sqlite:///', '')
-            if not os.path.isabs(db_url):
-                db_url = str(settings.BASE_DIR / db_url)
-
-            conn = _sq.connect(db_url)
             today = date.today()
             in3   = today + timedelta(days=3)
+
+            # Collect all school DB paths (multi-tenant) + legacy shared DB
+            all_dbs = _all_school_db_paths()
+            legacy  = settings.DATABASE_URL.replace('sqlite:///', '')
+            if not os.path.isabs(legacy):
+                legacy = str(settings.BASE_DIR / legacy)
+            if os.path.exists(legacy) and legacy not in all_dbs:
+                all_dbs.append(legacy)
+
+            for _db_path in all_dbs:
+              try:
+                conn = _sq.connect(_db_path)
+                today = date.today()
+                in3   = today + timedelta(days=3)
 
             # Fetch unpaid fee records with student phone
             rows = conn.execute("""
@@ -412,7 +421,7 @@ def _reminder_loop():
 
                     # Log to DB
                     try:
-                        conn2 = _sq.connect(db_url)
+                        conn2 = _sq.connect(_db_path)
                         conn2.execute(
                             "INSERT OR IGNORE INTO reminder_logs (student_id, fee_record_id, reminder_type, phone_number, status, sent_at) VALUES (?,?,?,?,?,?)",
                             (sid, fid, rtype, phone, status, datetime.now().isoformat())
@@ -422,9 +431,11 @@ def _reminder_loop():
                     except Exception:
                         pass
 
-            # NOTE: do NOT close the client here — it is the app-wide shared
-            # singleton (get_wa_client) reused by every other send path. Closing
-            # it would tear down the live WhatsApp session for the whole app.
+              except Exception:
+                pass
+              finally:
+                try: conn.close()
+                except Exception: pass
 
         except Exception:
             pass
@@ -726,38 +737,58 @@ def _payment_monitor_loop():
 threading.Thread(target=_payment_monitor_loop, daemon=True).start()
 
 # ── Persistent WhatsApp Client ────────────────────────────────────────────────
-# One Chrome instance shared across all sends — no restart between students.
+# Per-school WhatsApp client pool — each school gets their own Chrome instance
+# keyed by their email address. Sessions are stored in whatsapp_session/{hash}/.
 
-_wa_client      = None
+_wa_clients: dict = {}       # {email: WhatsAppWebClient}
 _wa_client_lock = threading.Lock()
 
-def get_wa_client():
-    """Return the shared WhatsApp client, initialising it if needed."""
-    global _wa_client
+def get_wa_client(email=None):
+    """Return the WhatsApp client for this school, creating it if needed.
+    Does NOT auto-login — the school must scan QR from their dashboard."""
+    if email is None:
+        email = current_user_email()
+    if not email:
+        raise RuntimeError('Not logged in — cannot get WhatsApp client.')
+
     from core.whatsapp_web_client import WhatsAppWebClient
     with _wa_client_lock:
-        if _wa_client is None:
-            _wa_client = WhatsAppWebClient(visible=False)
-            _wa_client._persistent = True   # prevents SchoolFeeSender from closing it
+        if email not in _wa_clients:
+            client = WhatsAppWebClient(visible=False, session_id=email)
+            client._persistent = True
+            _wa_clients[email] = client
 
-        # Login if not already logged in
-        if not _wa_client.is_logged_in:
-            if not _wa_client.login():
-                raise RuntimeError(
-                    'WhatsApp login failed. Run LOGIN_WHATSAPP.bat to re-scan QR code.'
-                )
-        return _wa_client
+        client = _wa_clients[email]
 
-def release_wa_client():
-    """Close and discard the shared client (call on unrecoverable errors)."""
-    global _wa_client
+    # Ensure Chrome is started (but don't block waiting for QR)
+    if client.driver is None:
+        client.initialize_driver()
+        # Try to restore session from saved cookies (non-blocking, 20s max)
+        try:
+            from selenium.webdriver.support.ui import WebDriverWait
+            from selenium.webdriver.support import expected_conditions as EC
+            from selenium.webdriver.common.by import By
+            client.driver.get("https://web.whatsapp.com")
+            WebDriverWait(client.driver, 20).until(
+                EC.presence_of_element_located((By.CSS_SELECTOR, "div[aria-label='Chat list']"))
+            )
+            client.is_logged_in = True
+        except Exception:
+            client.is_logged_in = False  # needs QR scan
+
+    return client
+
+def release_wa_client(email=None):
+    """Close and remove the WhatsApp client for this school."""
+    if email is None:
+        email = current_user_email()
     with _wa_client_lock:
-        if _wa_client:
+        client = _wa_clients.pop(email, None)
+        if client:
             try:
-                _wa_client.close()
+                client.close()
             except Exception:
                 pass
-        _wa_client = None
 
 def _send_owner_report(stats, dry_run=False):
     """Send a WhatsApp summary report to the owner after every batch send."""
@@ -917,11 +948,79 @@ except Exception:
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
 
-def get_db():
-    db_url = settings.DATABASE_URL.replace('sqlite:///', '')
-    if not os.path.isabs(db_url):
-        db_url = str(settings.BASE_DIR / db_url)
-    return sqlite3.connect(db_url, timeout=30, check_same_thread=False)
+def current_user_email():
+    """Return email of the logged-in school, or '' if not in a request context."""
+    try:
+        status = _cached_account_status()
+        return (status or {}).get('email', '') or ''
+    except Exception:
+        return ''
+
+_school_db_initialized: set = set()
+_school_db_lock = threading.Lock()
+
+def _get_school_db_path(email: str):
+    """Return the SQLite file path for this school's private database."""
+    import hashlib
+    h = hashlib.md5(email.lower().strip().encode()).hexdigest()[:16]
+    db_dir = settings.BASE_DIR / 'database' / 'schools' / h
+    db_dir.mkdir(parents=True, exist_ok=True)
+    return str(db_dir / 'school_fees.db')
+
+def _ensure_school_db(db_path: str):
+    """Initialise schema for a new school DB (idempotent, runs once per path)."""
+    with _school_db_lock:
+        if db_path in _school_db_initialized:
+            return
+        try:
+            from sqlalchemy import create_engine
+            from database.models import Base
+            engine = create_engine(f'sqlite:///{db_path}', echo=False,
+                                   connect_args={'check_same_thread': False})
+            Base.metadata.create_all(engine)
+            engine.dispose()
+        except Exception as e:
+            pass
+        _school_db_initialized.add(db_path)
+
+def get_db(email=None):
+    """Return a SQLite connection routed to the school's own database."""
+    if email is None:
+        email = current_user_email()
+    if email:
+        db_path = _get_school_db_path(email)
+        _ensure_school_db(db_path)
+    else:
+        db_url = settings.DATABASE_URL.replace('sqlite:///', '')
+        if not os.path.isabs(db_url):
+            db_url = str(settings.BASE_DIR / db_url)
+        db_path = db_url
+    conn = sqlite3.connect(db_path, timeout=30, check_same_thread=False)
+    conn.execute("PRAGMA journal_mode=WAL")
+    return conn
+
+def get_db_manager(email=None):
+    """Return a DatabaseManager connected to the current school's database."""
+    if email is None:
+        email = current_user_email()
+    if email:
+        db_path = _get_school_db_path(email)
+        _ensure_school_db(db_path)
+        return DatabaseManager(db_path=db_path)
+    return DatabaseManager()
+
+def _all_school_db_paths():
+    """Return list of (email_hash, db_path) for every registered school DB."""
+    schools_dir = settings.BASE_DIR / 'database' / 'schools'
+    if not schools_dir.exists():
+        return []
+    result = []
+    for d in schools_dir.iterdir():
+        if d.is_dir():
+            db_path = str(d / 'school_fees.db')
+            if Path(db_path).exists():
+                result.append(db_path)
+    return result
 
 def all_schools():
     with _cache_lock:
@@ -1281,7 +1380,7 @@ def students():
 @app.route('/students/add', methods=['GET', 'POST'])
 def student_add():
     if request.method == 'POST':
-        db = DatabaseManager()
+        db = get_db_manager()
         try:
             db.create_student(
                 name=request.form['name'],
@@ -1461,7 +1560,7 @@ def student_add_fee(sid):
     student = dict(zip(['id','name','class_name','roll_number','parent_phone'], row))
 
     if request.method == 'POST':
-        db = DatabaseManager()
+        db = get_db_manager()
         try:
             tuition   = float(request.form.get('tuition_fee')   or 0)
             transport = float(request.form.get('transport_fee') or 0)
@@ -1607,7 +1706,7 @@ def student_send_challan(sid):
                 release_wa_client()
 
             status = 'sent' if result.get('success') else 'failed'
-            db = DatabaseManager()
+            db = get_db_manager()
             db.log_sent_message(
                 student_id=stud_id, fee_record_id=fee_id,
                 challan_id=challan_id, phone_number=phone,
@@ -1720,7 +1819,7 @@ def students_upload():
                   f'Parent Phone, Total Amount, Due Date — and that Total Amount is not empty.', 'warning')
             return redirect(url_for('students'))
 
-        db = DatabaseManager()
+        db = get_db_manager()
         imported = 0
         try:
             for record in records:
@@ -1923,7 +2022,7 @@ def send_execute():
                     return
                 # Stamp challan_ref onto the fee record before sending
                 try:
-                    _db = DatabaseManager()
+                    _db = get_db_manager()
                     _stu = _db.get_student_by_roll(str(record.get('roll_number', '')))
                     if _stu:
                         from datetime import datetime as _dt
@@ -2192,7 +2291,7 @@ def api_student_unpaid(roll):
 @app.route('/payments', methods=['GET', 'POST'])
 def payments():
     if request.method == 'POST':
-        db = DatabaseManager()
+        db = get_db_manager()
         try:
             roll = request.form['roll_number']
             amount = float(request.form['amount'])
@@ -2298,17 +2397,128 @@ def faq():
 
 @app.route('/whatsapp')
 def whatsapp_page():
-    """School-facing WhatsApp reconnect page (no PIN — staff scan QR on this PC)."""
-    with _wa_reconnect_lock:
-        status = dict(_wa_reconnect_status)
+    """School-facing WhatsApp page — each school connects their own number."""
+    email = current_user_email()
+    # Build initial status for this school's client
+    with _wa_client_lock:
+        client = _wa_clients.get(email)
+    connected = client is not None and getattr(client, 'is_logged_in', False)
+    status = {'status': 'connected' if connected else 'idle',
+              'message': 'WhatsApp connected.' if connected else '',
+              'screenshot': None}
     return render_template('whatsapp.html', wa_status=status)
+
+
+# Per-school reconnect state: {email: {status, message, screenshot}}
+_school_reconnect: dict = {}
+_school_reconnect_lock = threading.Lock()
+
+
+@app.route('/whatsapp/connect', methods=['POST'])
+def whatsapp_connect():
+    """Start QR scan for the logged-in school's own WhatsApp number."""
+    email = current_user_email()
+    if not email:
+        return jsonify({'ok': False, 'error': 'Not logged in'}), 401
+
+    with _school_reconnect_lock:
+        _school_reconnect[email] = {'status': 'starting', 'message': 'Opening WhatsApp Web...', 'screenshot': None}
+
+    def _reconnect(email=email):
+        import base64, sys, time as _time
+        from core.whatsapp_web_client import WhatsAppWebClient
+        from selenium.webdriver.common.by import By
+
+        def _set(status, message, screenshot=None):
+            with _school_reconnect_lock:
+                _school_reconnect[email] = {'status': status, 'message': message, 'screenshot': screenshot}
+
+        try:
+            # Release old client and create fresh one for this school
+            release_wa_client(email)
+
+            _headless = (sys.platform != 'win32' and not os.environ.get('DISPLAY'))
+            with _wa_client_lock:
+                client = WhatsAppWebClient(visible=not _headless, session_id=email)
+                client._persistent = True
+                _wa_clients[email] = client
+
+            if not client.driver:
+                client.initialize_driver()
+
+            client.driver.get("https://web.whatsapp.com")
+            _set('qr_waiting', 'Scan the QR code below with your phone WhatsApp → Linked Devices → Link a Device')
+
+            for _ in range(100):  # up to ~5 minutes
+                try:
+                    png = None
+                    try:
+                        qr_el = client.driver.find_element(
+                            By.CSS_SELECTOR,
+                            "canvas[aria-label='Scan this QR code to link a device'], div[data-testid='qrcode'] canvas, canvas"
+                        )
+                        png = qr_el.screenshot_as_png
+                    except Exception:
+                        pass
+                    if not png:
+                        png = client.driver.get_screenshot_as_png()
+                    b64 = base64.b64encode(png).decode()
+
+                    # Check if logged in
+                    chats = client.driver.find_elements(By.CSS_SELECTOR, "div[aria-label='Chat list']")
+                    if chats:
+                        client.is_logged_in = True
+                        _set('connected', 'WhatsApp connected! Switching to background mode...', b64)
+                        _time.sleep(1.5)
+                        # Restart in headless mode to run silently in background
+                        release_wa_client(email)
+                        with _wa_client_lock:
+                            bg_client = WhatsAppWebClient(visible=False, session_id=email)
+                            bg_client._persistent = True
+                            _wa_clients[email] = bg_client
+                        bg_client.recover_session()
+                        _set('connected', 'WhatsApp connected successfully!')
+                        return
+                    else:
+                        with _school_reconnect_lock:
+                            _school_reconnect[email]['screenshot'] = b64
+                except Exception:
+                    pass
+                _time.sleep(3)
+
+            _set('timeout', 'QR code not scanned in 5 minutes. Try again.')
+            release_wa_client(email)
+
+        except Exception as e:
+            _set('error', f'Error: {e}')
+            release_wa_client(email)
+
+    threading.Thread(target=_reconnect, daemon=True).start()
+    return jsonify({'ok': True})
+
+
+@app.route('/api/whatsapp/status')
+def api_school_whatsapp_status():
+    """Return the WhatsApp connection status for the logged-in school."""
+    email = current_user_email()
+    with _school_reconnect_lock:
+        status = dict(_school_reconnect.get(email, {}))
+    if not status:
+        with _wa_client_lock:
+            client = _wa_clients.get(email)
+        connected = client is not None and getattr(client, 'is_logged_in', False)
+        status = {'status': 'connected' if connected else 'idle',
+                  'message': 'WhatsApp is connected.' if connected else 'Not connected. Click Reconnect to link your WhatsApp.',
+                  'screenshot': None}
+    return jsonify(status)
+
 
 # ── Manual Fee Collection (Cash / Counter) ────────────────────────────────────
 
 @app.route('/fee-collection', methods=['GET', 'POST'])
 def fee_collection():
     if request.method == 'POST':
-        db = DatabaseManager()
+        db = get_db_manager()
         try:
             roll         = request.form['roll_number'].strip()
             fee_id       = int(request.form['fee_record_id'])
@@ -2640,7 +2850,7 @@ def admin_page():
     health = {
         'dashboard': True,
         'database':  False,
-        'whatsapp':  _wa_client is not None and getattr(_wa_client, 'is_logged_in', False),
+        'whatsapp':  any(getattr(c, 'is_logged_in', False) for c in _wa_clients.values()),
         'license':   license_info().get('status') == 'active',
     }
     stats = {'total_students': 0, 'sent_this_month': 0, 'failed_total': 0}
@@ -2672,22 +2882,19 @@ def admin_whatsapp_reconnect():
         _wa_reconnect_status['message']    = 'Opening Chrome...'
 
     def _reconnect():
-        global _wa_client
         from core.whatsapp_web_client import WhatsAppWebClient
         import base64, io, sys
 
-        # Release old client
-        release_wa_client()
+        _admin_key = '__admin__'
+        release_wa_client(_admin_key)
 
-        # On a headless Linux server (EC2/cloud) there is no display, so Chrome
-        # cannot open a visible window. Use headless mode and stream the QR code
-        # via the screenshot loop below — the browser UI will show it automatically.
         _headless_server = (sys.platform != 'win32' and
                             not os.environ.get('DISPLAY'))
 
         with _wa_client_lock:
-            _wa_client = WhatsAppWebClient(visible=not _headless_server)
-            _wa_client._persistent = True
+            _admin_client = WhatsAppWebClient(visible=not _headless_server, session_id=_admin_key)
+            _admin_client._persistent = True
+            _wa_clients[_admin_key] = _admin_client
 
         with _wa_reconnect_lock:
             _wa_reconnect_status['status']  = 'qr_waiting'
@@ -2698,23 +2905,20 @@ def admin_whatsapp_reconnect():
 
         # Navigate to WhatsApp Web
         try:
-            if not _wa_client.driver:
-                _wa_client.initialize_driver()
-            _wa_client.driver.get("https://web.whatsapp.com")
+            if not _admin_client.driver:
+                _admin_client.initialize_driver()
+            _admin_client.driver.get("https://web.whatsapp.com")
 
             from selenium.webdriver.support.ui import WebDriverWait
             from selenium.webdriver.support import expected_conditions as EC
             from selenium.webdriver.common.by import By
             import time
 
-            # Take screenshots every 3s while waiting for login (up to 5 min)
             for _ in range(100):
                 try:
-                    # Try to capture just the QR canvas element for a clean scan image.
-                    # Falls back to full-page screenshot if the element isn't found yet.
                     png = None
                     try:
-                        qr_el = _wa_client.driver.find_element(
+                        qr_el = _admin_client.driver.find_element(
                             By.CSS_SELECTOR, "canvas[aria-label='Scan this QR code to link a device']"
                         )
                         png = qr_el.screenshot_as_png
@@ -2722,45 +2926,37 @@ def admin_whatsapp_reconnect():
                         pass
                     if not png:
                         try:
-                            qr_el = _wa_client.driver.find_element(
+                            qr_el = _admin_client.driver.find_element(
                                 By.CSS_SELECTOR, "div[data-testid='qrcode'] canvas, canvas"
                             )
                             png = qr_el.screenshot_as_png
                         except Exception:
                             pass
                     if not png:
-                        png = _wa_client.driver.get_screenshot_as_png()
+                        png = _admin_client.driver.get_screenshot_as_png()
                     b64 = base64.b64encode(png).decode('utf-8')
                     with _wa_reconnect_lock:
                         _wa_reconnect_status['screenshot'] = b64
 
-                    # Check if logged in
-                    chat_list = _wa_client.driver.find_elements(
+                    chat_list = _admin_client.driver.find_elements(
                         By.CSS_SELECTOR, "div[aria-label='Chat list']"
                     )
                     if chat_list:
-                        _wa_client.is_logged_in = True
+                        _admin_client.is_logged_in = True
                         with _wa_reconnect_lock:
                             _wa_reconnect_status['status']     = 'connected'
                             _wa_reconnect_status['message']    = 'WhatsApp connected! Switching to background mode...'
                             _wa_reconnect_status['screenshot'] = b64
-
-                        # The QR window is a HEADED Chrome. Off-screen
-                        # positioning is unreliable — Windows keeps surfacing it
-                        # over the app during sends. Restart the persistent
-                        # client in HEADLESS mode, reusing the now-saved session
-                        # (no new QR needed), so every send runs truly in the
-                        # background with no visible Chrome window.
                         try:
-                            time.sleep(1.5)  # let the linked session flush to disk
-                            release_wa_client()
+                            time.sleep(1.5)
+                            release_wa_client(_admin_key)
                             with _wa_client_lock:
-                                _wa_client = WhatsAppWebClient(visible=False)
-                                _wa_client._persistent = True
-                            _wa_client.recover_session()
+                                bg = WhatsAppWebClient(visible=False, session_id=_admin_key)
+                                bg._persistent = True
+                                _wa_clients[_admin_key] = bg
+                            bg.recover_session()
                         except Exception:
                             pass
-
                         with _wa_reconnect_lock:
                             _wa_reconnect_status['status']  = 'connected'
                             _wa_reconnect_status['message'] = 'WhatsApp connected successfully!'
@@ -2769,17 +2965,16 @@ def admin_whatsapp_reconnect():
                     pass
                 time.sleep(3)
 
-            # Timed out
             with _wa_reconnect_lock:
                 _wa_reconnect_status['status']  = 'timeout'
                 _wa_reconnect_status['message'] = 'QR code not scanned within 5 minutes. Try again.'
-            release_wa_client()
+            release_wa_client(_admin_key)
 
         except Exception as e:
             with _wa_reconnect_lock:
                 _wa_reconnect_status['status']  = 'error'
                 _wa_reconnect_status['message'] = f'Error: {str(e)}'
-            release_wa_client()
+            release_wa_client(_admin_key)
 
     threading.Thread(target=_reconnect, daemon=True).start()
     return jsonify({'ok': True})
