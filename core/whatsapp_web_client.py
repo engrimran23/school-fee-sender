@@ -805,7 +805,23 @@ class WhatsAppWebClient:
         """Verify WhatsApp Web shows the chat. If session expired, try to restore from cookies.
         Raises RuntimeError with a user-friendly message if session truly expired."""
         if not self.driver:
-            raise RuntimeError("WhatsApp browser not initialized")
+            # Chrome not started yet — initialize it now (lazy start)
+            if not self.initialize_driver():
+                raise RuntimeError("WhatsApp browser failed to start")
+            # Navigate to WA and try to restore saved session
+            self.driver.get("https://web.whatsapp.com")
+            try:
+                WebDriverWait(self.driver, 25).until(
+                    EC.presence_of_element_located((By.CSS_SELECTOR, "div[aria-label='Chat list']"))
+                )
+                self.is_logged_in = True
+                return
+            except Exception:
+                self.is_logged_in = False
+                raise RuntimeError(
+                    "WhatsApp session expired — please go to WhatsApp page and click "
+                    "'Connect WhatsApp' to scan the QR code"
+                )
 
         if self._is_chat_visible():
             self.is_logged_in = True

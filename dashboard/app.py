@@ -729,8 +729,10 @@ _wa_clients: dict = {}       # {email: WhatsAppWebClient}
 _wa_client_lock = threading.Lock()
 
 def get_wa_client(email=None):
-    """Return the WhatsApp client for this school, creating it if needed.
-    Does NOT auto-login — the school must scan QR from their dashboard."""
+    """Return the WhatsApp client object for this school.
+    Chrome is NOT started here — it starts lazily when _ensure_session_active()
+    is called right before the first send, or when the school opens the
+    WhatsApp Connect page and clicks the button."""
     if email is None:
         email = current_user_email()
     if not email:
@@ -742,26 +744,7 @@ def get_wa_client(email=None):
             client = WhatsAppWebClient(visible=False, session_id=email)
             client._persistent = True
             _wa_clients[email] = client
-
-        client = _wa_clients[email]
-
-    # Ensure Chrome is started (but don't block waiting for QR)
-    if client.driver is None:
-        client.initialize_driver()
-        # Try to restore session from saved cookies (non-blocking, 20s max)
-        try:
-            from selenium.webdriver.support.ui import WebDriverWait
-            from selenium.webdriver.support import expected_conditions as EC
-            from selenium.webdriver.common.by import By
-            client.driver.get("https://web.whatsapp.com")
-            WebDriverWait(client.driver, 20).until(
-                EC.presence_of_element_located((By.CSS_SELECTOR, "div[aria-label='Chat list']"))
-            )
-            client.is_logged_in = True
-        except Exception:
-            client.is_logged_in = False  # needs QR scan
-
-    return client
+        return _wa_clients[email]
 
 def release_wa_client(email=None):
     """Close and remove the WhatsApp client for this school."""
