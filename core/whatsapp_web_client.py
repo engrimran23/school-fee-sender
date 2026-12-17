@@ -493,16 +493,26 @@ class WhatsAppWebClient:
             whatsapp_logger.info(f"Opening chat with {phone_number} to send PDF")
             self.driver.get(url)
 
-            # Wait for chat to load (optimized for batch — 5s instead of 10s)
-            try:
-                WebDriverWait(self.driver, 5).until(
-                    EC.presence_of_element_located((By.XPATH, "//div[@contenteditable='true']"))
-                )
-                whatsapp_logger.info("Chat loaded successfully")
-                time.sleep(0.3)
-            except:
+            # Wait for the attachment button — the element we actually need first
+            attach_xpaths = [
+                "//button[@aria-label='Attach']",
+                "//button[@title='Attach']",
+                "//span[@data-icon='clip']/ancestor::*[self::button or @role='button'][1]",
+                "//span[@data-icon='attach-menu-plus']/ancestor::*[self::button or @role='button'][1]",
+            ]
+            chat_ready = False
+            for sel in attach_xpaths:
+                try:
+                    WebDriverWait(self.driver, 8).until(
+                        EC.presence_of_element_located((By.XPATH, sel))
+                    )
+                    chat_ready = True
+                    break
+                except Exception:
+                    continue
+            if not chat_ready:
                 whatsapp_logger.warning("Chat load timeout, continuing anyway...")
-                time.sleep(0.6)
+                time.sleep(0.5)
 
             # Check if number is valid
             try:
